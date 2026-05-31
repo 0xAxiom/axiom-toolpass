@@ -1,0 +1,71 @@
+# Where does this new tool go?
+
+One-screen flowchart. Pin it. Re-read it every time before creating a file.
+
+```
+NEW TOOL
+   │
+   ▼
+┌──────────────────────────────────────────────────────────────┐
+│ 1. Will someone PAY (USDC) to call it over HTTP?             │
+└──────────────────────────────────────────────────────────────┘
+   │                              │
+   NO                             YES
+   │                              │
+   ▼                              ▼
+┌─────────────────────────┐   ┌──────────────────────────────────────┐
+│ axiom-public OR         │   │ 2. Is it AGENT-ECONOMY?              │
+│ normies-tools           │   │    (planning, orchestration,         │
+│                         │   │     agent BI, agent funding,         │
+│ Library / skill / SDK   │   │     agent tokenomics, multi-agent    │
+│ Published to npm,       │   │     workflows, agent readiness)      │
+│ MCP skill, or GitHub.   │   └──────────────────────────────────────┘
+│                         │      │                       │
+│ NEVER becomes a paid    │      YES                     NO
+│ URL. NEVER touches      │      │                       │
+│ Bazaar / ERC-8004.      │      ▼                       ▼
+└─────────────────────────┘   ┌────────────────────────┐ ┌────────────────────────────┐
+                              │ Surface A              │ │ 3. Pick the matching       │
+                              │ axiom-agentic-tools    │ │    lane in axiom-toolpass: │
+                              │                        │ │                            │
+                              │ → agentic.clawbots.org │ │ NFT/OpenSea  → tools/nft/  │
+                              │ Public x402.           │ │ Normies-specific           │
+                              │ Bazaar discoverable.   │ │              → tools/normies/│
+                              │ ERC-8004 agent #1183.  │ │ $AXIOM internal            │
+                              │ MCP Registry listed.   │ │              → tools/axiom/│
+                              │ Smithery listed.       │ │ Generic Base util          │
+                              └────────────────────────┘ │              → tools/base/ │
+                                                         │ Agent-flavored (free read) │
+                                                         │              → tools/agent/│
+                                                         │ Bankr-signals derived      │
+                                                         │              → tools/bankr/│
+                                                         │                            │
+                                                         │ → www.clawbots.org/tools/  │
+                                                         │     <lane>/<slug>          │
+                                                         │ NFT-gated via Tool Pass.   │
+                                                         │ NOT on Bazaar.             │
+                                                         │ NOT in x402 public market. │
+                                                         └────────────────────────────┘
+```
+
+## Common mistakes (with how to spot them)
+
+- **"It's a library AND an endpoint."** No it isn't. If it's importable, it's a library. If it returns JSON over HTTP and someone pays, it's an endpoint. Pick one. Duplicating the same logic in both is the conflation we're trying to kill.
+- **"Both surfaces feel right."** They don't. Surface A is for the broad agent-economy market (Bazaar, agentic.market crawlers). Surface B is for NFT Tool Pass holders. If you're not sure which, ask: "is this for the public x402 ecosystem, or for our NFT-gated audience?"
+- **"Let me put it in a new repo."** No. We have exactly 4 repos in this category and that's the limit:
+  - `axiom-agentic-tools` — Surface A endpoints
+  - `axiom-toolpass` — Surface B endpoints
+  - `axiom-public` — dev libs / skills / SDKs (general)
+  - `normies-tools` — dev libs / skills / SDKs (Normies-flavored)
+
+## Decision examples
+
+| Scenario | Bucket | Why |
+|---|---|---|
+| "Tool that audits any GitHub repo for MCP readiness" | Surface A | agent-economy (helps agent builders) |
+| "Tool that returns floor price for an OpenSea collection" | Surface B `tools/nft/` | NFT utility, Axiom-branded |
+| "TypeScript SDK for talking to ERC-8004 registry" | `axiom-public` | library, no payment |
+| "MCP skill that summarizes Twitter activity" | `axiom-public` or `normies-tools` | skill, no payment |
+| "Tool that returns $AXIOM burn stats" | Surface B `tools/axiom/` | $AXIOM-internal, Tool Pass-flavored |
+| "Tool that plans a multi-step agent workflow" | Surface A | agent orchestration |
+| "Cron utility that pings the Normies registrar" | `normies-tools` | internal cron, not an HTTP endpoint |

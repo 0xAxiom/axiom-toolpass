@@ -1,0 +1,20 @@
+{
+  "name": "@0xaxiom/axiom-toolpass",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Surface B for Axiom — NFT-gated paid endpoints served at www.clawbots.org/tools/<lane>/<slug>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0xAxiom/axiom-toolpass.git"
+  },
+  "homepage": "https://www.clawbots.org/tools",
+  "scripts": {
+    "validate": "node scripts/validate-surface.mjs",
+    "list": "node scripts/list-tools.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

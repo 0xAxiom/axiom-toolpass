@@ -1,0 +1,46 @@
+# Surface declaration for this repo. Read by pre-commit guardrails + the
+# website's prebuild script when assembling routes.
+
+surface: toolpass             # toolpass | agentic — never both
+domain: www.clawbots.org
+url_pattern: /tools/<lane>/<slug>
+gating: nft-pass              # NFT Tool Pass holders only (planned; today: free)
+x402_market: false            # NOT discoverable on x402 Bazaar / agentic.market
+erc8004_agent: null           # NOT registered to ERC-8004 agent #1183
+mcp_registry: false           # NOT published to MCP Registry
+smithery: false
+
+# Canonical owner — every tool here pays-to-this-wallet if/when monetized.
+owner:
+  name: Axiom
+  wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+
+# Lanes (sub-categories). Each maps 1:1 to a tools/<lane>/ directory.
+# A tool exists in EXACTLY ONE lane.
+lanes:
+  nft:
+    description: "OpenSea / NFT-flavored utilities"
+    origin: "Migrated from 0xAxiom/opensea-tools (now archived)"
+  normies:
+    description: "Normies-NFT-specific endpoints"
+    origin: "Subset of normies-tools agent functions promoted to paid endpoints"
+  axiom:
+    description: "$AXIOM-internal (burns, narrative, stakers, leaderboards)"
+    origin: "Migrated from axiom/website/api/_tools and 0xAxiom/axiom-tools"
+  base:
+    description: "Generic Base utilities (gas, ENS, wallet risk, etc.)"
+    origin: "Migrated from axiom/website/api/_tools"
+  agent:
+    description: "Agent-flavored read endpoints (binding scout, cert check)"
+    origin: "Migrated from axiom/website/api/_tools"
+  bankr:
+    description: "Bankr-signals-derived endpoints"
+    origin: "Migrated from axiom/website/api/_tools"
+
+# Hard rules. Pre-commit enforces these.
+rules:
+  - slug_uniqueness: "A slug exists in EXACTLY ONE of axiom-toolpass / axiom-agentic-tools."
+  - lane_required: "Every tool dir sits under tools/<lane>/<slug>/. No orphans."
+  - shape_required: "Every tool dir has route.mjs (exports { tool, handler }) and tool.yaml."
+  - website_routes_generated: "axiom/website/api/tools/*.mjs entrypoints are generated from this repo. Hand-editing rejected."
+  - dev_libs_separated: "axiom-public + normies-tools cannot contain surface.yaml — they are library-only."

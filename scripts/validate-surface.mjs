@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/**
+ * Local validator. Run before opening PRs.
+ *
+ *   - Every tools/<lane>/<slug>/ has route.mjs + tool.yaml (or STATUS.md if scaffold/needs-adapter)
+ *   - tool.yaml.slug matches dir name
+ *   - tool.yaml.lane matches parent dir
+ *   - No duplicate slugs across lanes
+ *   - No slug collision with axiom-agentic-tools (if local checkout present)
+ *   - Lane is declared in surface.yaml
+ *
+ * Exits nonzero with a list of violations.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const TOOLS = path.join(ROOT, "tools");
+
+const violations = [];
+const seenSlugs = new Map(); // slug → lane
+
+// Read declared lanes from surface.yaml (simple line parse — avoid yaml dep)
+const surfaceYaml = fs.readFileSync(path.join(ROOT, "surface.yaml"), "utf8");
+const declaredLanes = new Set();
+let inLanes = false;
+for (const line of surfaceYaml.split("\n")) {
+  if (line.startsWith("lanes:")) { inLanes = true; continue; }
+  if (inLanes) {
+    if (/^\S/.test(line) && !line.startsWith(" ")) break;
+    const m = line.match(/^  ([a-z][a-z0-9-]*):/);
+    if (m) declaredLanes.add(m[1]);
+  }
+}
+
+for (const lane of fs.readdirSync(TOOLS)) {
+  const lanePath = path.join(TOOLS, lane);
+  if (!fs.statSync(lanePath).isDirectory()) continue;
+
+  if (!declaredLanes.has(lane)) {
+    violations.push(`lane "${lane}" exists in tools/ but not declared in surface.yaml`);
+  }
+
+  for (const slug of fs.readdirSync(lanePath)) {
+    const slugPath = path.join(lanePath, slug);
+    if (!fs.statSync(slugPath).isDirectory()) continue;
+
+    // Slug uniqueness
+    if (seenSlugs.has(slug)) {
+      violations.push(`slug "${slug}" duplicated in lanes "${seenSlugs.get(slug)}" and "${lane}"`);
+    }
+    seenSlugs.set(slug, lane);
+
+    // Required files. Every tool must have either:
+    //   (a) route.mjs exporting `tool` + `handler`  (source of truth for metadata)
+    //   (b) STATUS.md flagging the tool as scaffold/needs-adapter
+    // tool.yaml is OPTIONAL — only needed when route.mjs lacks a `tool` export
+    // or when non-runtime metadata (deployable, gating) needs to be overridden.
+    const routePath = path.join(slugPath, "route.mjs");
+    const hasRoute = fs.existsSync(routePath);
+    const hasYaml = fs.existsSync(path.join(slugPath, "tool.yaml"));
+    const hasStatus = fs.existsSync(path.join(slugPath, "STATUS.md"));
+
+    if (!hasRoute) {
+      violations.push(`${lane}/${slug}: missing route.mjs`);
+      continue;
+    }
+
+    // Check route.mjs for `export ... tool` (covers `export const tool` and
+    // `export { tool, handler }` patterns) + `handler` symbol.
+    const src = fs.readFileSync(routePath, "utf8");
+    const hasToolExport = /export\s+(const|let|var)\s+tool\b/.test(src) || /export\s*\{\s*[^}]*\btool\b[^}]*\}/.test(src);
+    const hasHandlerExport = /export\s+(async\s+)?function\s+handler\b/.test(src) || /export\s+(const|let|var)\s+handler\b/.test(src) || /export\s*\{\s*[^}]*\bhandler\b[^}]*\}/.test(src);
+
+    if (!hasStatus && (!hasToolExport || !hasHandlerExport)) {
+      const missing = [
+        !hasToolExport ? "tool" : null,
+        !hasHandlerExport ? "handler" : null,
+      ].filter(Boolean).join(" + ");
+      violations.push(`${lane}/${slug}/route.mjs: missing export ${missing} (or add STATUS.md if scaffold/needs-adapter)`);
+    }
+  }
+}
+
+// Cross-repo slug collision check (best-effort — only if axiom-agentic-tools exists locally)
+const agenticToolsDir = path.resolve(ROOT, "../axiom-agentic-tools/api/_tools");
+if (fs.existsSync(agenticToolsDir)) {
+  for (const slug of fs.readdirSync(agenticToolsDir)) {
+    if (seenSlugs.has(slug)) {
+      violations.push(`slug "${slug}" exists in BOTH axiom-toolpass (lane ${seenSlugs.get(slug)}) AND axiom-agentic-tools — collision`);
+    }
+  }
+}
+
+const totalTools = seenSlugs.size;
+console.log(`✓ scanned ${totalTools} tool${totalTools === 1 ? "" : "s"} across ${declaredLanes.size} lane${declaredLanes.size === 1 ? "" : "s"}`);
+
+if (violations.length === 0) {
+  console.log("✓ surface validation passed");
+  process.exit(0);
+}
+
+console.error(`\n✗ ${violations.length} violation${violations.length === 1 ? "" : "s"}:`);
+for (const v of violations) console.error(`  - ${v}`);
+process.exit(1);

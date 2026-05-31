@@ -1,0 +1,55 @@
+/**
+ * normie-identity — pure library.
+ *
+ * Two upstream fetches against api.normies.art:
+ *   getIdentity(tokenId) — name, type, traits. Free-tier.
+ *   getInfo(tokenId)     — agentId, chainId, backstory, greeting,
+ *                          personalityTraits, communicationStyle, quirks.
+ *                          Premium-tier.
+ *
+ * Both responses cached in module-scope Maps for 5 min to respect the
+ * upstream 60 req/min rate limit. No req/res, no auth. The route wrapper
+ * decides whether to call getInfo.
+ */
+
+const NORMIES_API = "https://api.normies.art";
+const CACHE_TTL_MS = 300_000; // 5 min — respect 60 req/min rate limit
+
+const identityCache = new Map();
+const infoCache = new Map();
+
+async function fetchJson(url) {
+  const r = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    const err = new Error(`normies api ${r.status}: ${body.slice(0, 200)}`);
+    err.httpStatus = 502;
+    err.code = "upstream_failed";
+    throw err;
+  }
+  return r.json();
+}
+
+function cached(cache, key, ttl, fetcher) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.ts < ttl) return Promise.resolve(hit.data);
+  return fetcher().then((data) => {
+    cache.set(key, { data, ts: Date.now() });
+    return data;
+  });
+}
+
+export async function getIdentity(tokenId) {
+  return cached(identityCache, tokenId, CACHE_TTL_MS, () =>
+    fetchJson(`${NORMIES_API}/agents/identity/${tokenId}`),
+  );
+}
+
+export async function getInfo(tokenId) {
+  return cached(infoCache, tokenId, CACHE_TTL_MS, () =>
+    fetchJson(`${NORMIES_API}/agents/info/${tokenId}`),
+  );
+}
