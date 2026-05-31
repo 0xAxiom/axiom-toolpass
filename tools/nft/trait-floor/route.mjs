@@ -1,186 +1,142 @@
-#!/usr/bin/env node
-// trait-floor.mjs — floor price for a specific trait (or trait combination) in a collection.
-//
-// OpenSea's collection floor is the cheapest *anything* listed. For rarity-priced traits
-// (e.g. "Normies Background:Enchanted Forest") that number is useless. This tool
-// walks the best listings filtered by trait and surfaces trait-specific floor + premium vs
-// collection floor.
-//
-// usage:
-//   node trait-floor.mjs <slug> <Trait:Value> [Trait2:Value2 ...]
-//   node trait-floor.mjs normies "Background:Enchanted Forest"
-//   node trait-floor.mjs pudgypenguins "Background:Blue" "Body:Normal" --json
-//
-// Trait:Value pairs are colon-separated; spaces allowed if quoted.
+/**
+ * trait-floor — route adapter.
+ *
+ * Exports `tool` (descriptor) + `handler` (pure async ctx → result).
+ * The HTTP entrypoint is api/tools/trait-floor.mjs (4-line shim).
+ *
+ * Behaviour:
+ *   - Walks OpenSea best-listings filtered by trait combination.
+ *   - Returns trait-specific floor + premium vs collection floor.
+ *   - x402-paid: $0.03 USDC per call. 5-minute cache.
+ */
 
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { z } from "zod";
+import { fetchTraitFloor } from "./lib.mjs";
 
-const BASE = "https://api.opensea.io/api/v2";
+const ENDPOINT = "https://www.clawbots.org/api/tools/trait-floor";
 
-function loadKey() {
-  const envPath = join(homedir(), ".axiom/wallet.env");
-  const content = readFileSync(envPath, "utf8");
-  const match = content.match(/^OPENSEA_API_KEY=(.+)$/m);
-  if (!match) throw new Error("OPENSEA_API_KEY not found in ~/.axiom/wallet.env");
-  return match[1].replace(/^["']|["']$/g, "").trim();
-}
+const SLUG_RX = /^[a-z0-9-]+$/;
 
-function usage(msg) {
-  if (msg) process.stderr.write(`error: ${msg}\n\n`);
-  process.stderr.write(
-    `usage: trait-floor <slug> <Trait:Value> [Trait2:Value2 ...] [--json] [--limit N]\n` +
-      `       trait-floor normies "Background:Enchanted Forest"\n` +
-      `       trait-floor pudgypenguins "Background:Blue" "Body:Normal" --json\n`,
-  );
-  process.exit(msg ? 1 : 0);
-}
+const traitPair = z.object({
+  traitType: z.string().min(1).max(64),
+  value: z.string().min(1).max(128),
+}).strip();
 
-function parseArgs(argv) {
-  const args = { slug: null, traits: [], json: false, limit: 5 };
-  let i = 0;
-  while (i < argv.length) {
-    const a = argv[i];
-    if (a === "--json") { args.json = true; }
-    else if (a === "--limit") { args.limit = parseInt(argv[++i], 10) || 5; }
-    else if (a === "-h" || a === "--help") usage();
-    else if (!args.slug) { args.slug = a; }
-    else { args.traits.push(a); }
-    i++;
-  }
-  return args;
-}
-
-function parseTrait(str) {
-  const idx = str.indexOf(":");
-  if (idx < 1) throw new Error(`bad trait spec ${JSON.stringify(str)} — expected "Type:Value"`);
-  return { traitType: str.slice(0, idx).trim(), value: str.slice(idx + 1).trim() };
-}
-
-async function osGet(path, apiKey, params = {}) {
-  const qs = new URLSearchParams(params).toString();
-  const url = `${BASE}${path}${qs ? "?" + qs : ""}`;
-  const res = await fetch(url, {
-    headers: { "x-api-key": apiKey, accept: "application/json" },
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`OpenSea ${res.status} on ${path}: ${body.slice(0, 160)}`);
-  }
-  return res.json();
-}
-
-function listingEth(listing) {
-  // v2 best-listings shape: price.current.value in wei, currency in payment_token
-  const priceWei =
-    listing.price?.current?.value ??
-    listing.current_price ??
-    listing.base_price ??
-    null;
-  if (priceWei == null) return null;
-  const decimals = listing.price?.current?.decimals ?? 18;
-  return Number(BigInt(priceWei)) / 10 ** decimals;
-}
-
-async function fetchTraitFloor(slug, traitObjs, limit, apiKey) {
-  // Fetch both trait-filtered listings AND collection floor in parallel
-  const traitsParam = JSON.stringify(traitObjs);
-
-  const [listingsData, statsData] = await Promise.all([
-    osGet(`/listings/collection/${slug}/best`, apiKey, {
-      limit: String(limit),
-      traits: traitsParam,
-    }),
-    osGet(`/collections/${slug}/stats`, apiKey),
-  ]);
-
-  const listings = listingsData.listings ?? listingsData.orders ?? [];
-
-  // Derive collection floor from stats
-  const d1 = statsData.intervals?.find((i) => i.interval === "one_day") || {};
-  const collectionFloorEth =
-    d1.floor_price ?? statsData.total?.floor_price ?? null;
-
-  const items = listings
-    .map((l) => {
-      const eth = listingEth(l);
-      const tokenId =
-        l.protocol_data?.parameters?.offer?.[0]?.identifierOrCriteria ??
-        l.token_id ??
-        null;
-      return { eth, tokenId };
-    })
-    .filter((i) => i.eth != null)
-    .sort((a, b) => a.eth - b.eth);
-
-  const traitFloorEth = items[0]?.eth ?? null;
-  const premium =
-    traitFloorEth != null && collectionFloorEth != null && collectionFloorEth > 0
-      ? (traitFloorEth - collectionFloorEth) / collectionFloorEth
-      : null;
-
-  return {
-    slug,
-    traits: traitObjs,
-    traitFloorEth,
-    collectionFloorEth,
-    premiumPct: premium != null ? premium * 100 : null,
-    listings: items,
-    listingsFound: items.length,
-  };
-}
-
-function renderHuman(r) {
-  const f = (n, d = 4) => (n == null ? "n/a" : Number(n).toFixed(d));
-  const traitStr = r.traits.map((t) => `${t.traitType}:${t.value}`).join(" + ");
-
-  const premiumStr =
-    r.premiumPct == null
-      ? ""
-      : r.premiumPct >= 0
-        ? `  (+${r.premiumPct.toFixed(1)}% vs collection floor)`
-        : `  (${r.premiumPct.toFixed(1)}% vs collection floor)`;
-
-  const lines = [
-    `opensea-trait-floor  •  ${r.slug}  •  ${traitStr}`,
-    `─────────────────────────────────────────────────────`,
-    `trait floor:        ${f(r.traitFloorEth)} ETH${premiumStr}`,
-    `collection floor:   ${f(r.collectionFloorEth)} ETH`,
-    `listings found:     ${r.listingsFound}`,
-  ];
-
-  if (r.listings.length > 1) {
-    lines.push(``);
-    lines.push(`cheapest listings:`);
-    for (const item of r.listings) {
-      const id = item.tokenId != null ? `  #${item.tokenId}` : "";
-      lines.push(`  ${f(item.eth)} ETH${id}`);
+// Accept either an array of { traitType, value } or a string array of "Type:Value".
+const traitsField = z.preprocess(
+  v => {
+    if (Array.isArray(v)) {
+      return v.map(item => {
+        if (typeof item === "string") {
+          const idx = item.indexOf(":");
+          if (idx < 1) return item; // let zod surface the validation error
+          return { traitType: item.slice(0, idx).trim(), value: item.slice(idx + 1).trim() };
+        }
+        return item;
+      });
     }
-  }
+    return v;
+  },
+  z.array(traitPair).min(1, "at least one trait required").max(5, "max 5 traits per request"),
+);
 
-  lines.push(`─────────────────────────────────────────────────────`);
-  return lines.join("\n");
+const inputsZod = z.object({
+  collection: z.preprocess(
+    v => (typeof v === "string" ? v.trim().toLowerCase() : v),
+    z.string().regex(SLUG_RX, "collection must be a valid OpenSea slug"),
+  ),
+  traits: traitsField,
+  limit: z.preprocess(
+    v => (v == null || v === "" ? 5 : typeof v === "string" ? parseInt(v, 10) : v),
+    z.number().int().min(1).max(50),
+  ).default(5),
+}).strip();
+
+export const tool = {
+  slug: "trait-floor",
+  name: "Trait Floor",
+  description:
+    "Trait-filtered floor price for an OpenSea collection. The collection floor is the cheapest *anything* listed — useless when traits are rarity-priced. This tool walks best-listings filtered by a Trait:Value combination and returns the trait-specific floor plus premium vs collection floor.",
+  category: "nft",
+  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  tags: ["opensea", "nft", "floor", "trait", "rarity", "pricing"],
+
+  inputs: {
+    type: "object",
+    properties: {
+      collection: { type: "string", description: "OpenSea collection slug." },
+      traits: {
+        type: "array",
+        description: "Array of {traitType, value} objects. Strings 'Type:Value' also accepted.",
+        items: {
+          type: "object",
+          properties: {
+            traitType: { type: "string" },
+            value:     { type: "string" },
+          },
+          required: ["traitType", "value"],
+        },
+        minItems: 1, maxItems: 5,
+      },
+      limit: { type: "integer", description: "Max listings to fetch (default 5, max 50).", default: 5 },
+    },
+    required: ["collection", "traits"],
+    additionalProperties: false,
+  },
+  inputsZod,
+
+  outputs: {
+    type: "object",
+    properties: {
+      collection:         { type: "string" },
+      traits:             { type: "array", items: { type: "object" } },
+      traitFloorEth:      { type: ["number", "null"], description: "Cheapest listing matching the trait filter, in ETH." },
+      collectionFloorEth: { type: ["number", "null"], description: "Collection-wide floor, in ETH." },
+      premiumPct:         { type: ["number", "null"], description: "(traitFloor / collectionFloor - 1) * 100." },
+      listings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            eth:     { type: "number" },
+            tokenId: { type: ["string", "null"] },
+          },
+          required: ["eth"],
+        },
+      },
+      listingsFound: { type: "integer" },
+      fetchedAt:     { type: "string", format: "date-time" },
+    },
+    required: ["collection", "traits", "listings", "listingsFound", "fetchedAt"],
+  },
+
+  pricing: {
+    x402: {
+      usdc: "0.03",
+      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      network: "base",
+      description: "Trait-filtered floor lookup for an OpenSea collection.",
+    },
+  },
+  access: { mode: "paid" },
+
+  rateLimits: { perIp: { rpm: 60 }, perWallet: { rpm: 600 } },
+
+  cache: {
+    keyFields:  ["collection", "traits", "limit"],
+    ttlMs:      300_000,
+    cdnMaxAge:  300,
+    cdnSMaxAge: 300,
+    swrSec:     600,
+  },
+
+  permissions: { requiresOwnershipOf: null },
+  surfaces: { rest: true, market: false, mcp: true },
+  enabled: true,
+  allowedMethods: ["GET", "POST"],
+  endpoint: ENDPOINT,
+};
+
+export async function handler({ input }) {
+  return fetchTraitFloor(input);
 }
-
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (!args.slug) usage("need <slug>");
-  if (args.traits.length === 0) usage("need at least one Trait:Value");
-
-  const traitObjs = args.traits.map(parseTrait);
-  const apiKey = loadKey();
-
-  const result = await fetchTraitFloor(args.slug, traitObjs, args.limit, apiKey);
-
-  if (args.json) {
-    process.stdout.write(JSON.stringify(result, null, 2) + "\n");
-  } else {
-    process.stdout.write(renderHuman(result) + "\n");
-  }
-}
-
-main().catch((err) => {
-  process.stderr.write(`trait-floor failed: ${err.message}\n`);
-  process.exit(1);
-});
