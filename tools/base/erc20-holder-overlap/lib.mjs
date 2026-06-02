@@ -6,9 +6,10 @@ async function fetchHolders(tokenAddress, maxPages = 5) {
   let pagesWalked = 0;
 
   for (let page = 0; page < maxPages; page++) {
+    const addr = tokenAddress.toLowerCase();
     const url = next
       ? `${BLOCKSCOUT}${next}`
-      : `${BLOCKSCOUT}/tokens/${tokenAddress}/holders?limit=50`;
+      : `${BLOCKSCOUT}/tokens/${addr}/holders`;
     const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!r.ok) throw new Error(`Blockscout holders returned ${r.status} for ${tokenAddress}`);
     const data = await r.json();
