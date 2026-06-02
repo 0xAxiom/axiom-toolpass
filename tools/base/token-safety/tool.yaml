@@ -1,0 +1,12 @@
+slug: token-safety
+name: "Token Safety Check"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 300
+tool_id: 62
+data_sources: [blockscout, goplus]
+support: https://x.com/AxiomBot

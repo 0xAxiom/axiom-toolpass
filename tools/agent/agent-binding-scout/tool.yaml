@@ -1,0 +1,12 @@
+slug: agent-binding-scout
+name: "Agent Binding Scout"
+lane: agent
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 60
+tool_id: 14
+data_sources: [opensea]
+support: https://x.com/AxiomBot

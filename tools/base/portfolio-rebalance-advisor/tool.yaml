@@ -1,0 +1,12 @@
+slug: portfolio-rebalance-advisor
+name: "Portfolio Rebalance Advisor"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 300
+tool_id: 24
+data_sources: [blockscout]
+support: https://x.com/AxiomBot

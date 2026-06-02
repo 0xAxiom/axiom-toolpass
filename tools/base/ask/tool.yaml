@@ -1,0 +1,11 @@
+slug: ask
+name: "Ask"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 0
+tool_id: 20
+support: https://x.com/AxiomBot

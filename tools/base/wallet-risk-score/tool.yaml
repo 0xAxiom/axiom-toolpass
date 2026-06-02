@@ -1,0 +1,12 @@
+slug: wallet-risk-score
+name: "Wallet Risk Score"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 300
+tool_id: 26
+data_sources: [blockscout]
+support: https://x.com/AxiomBot

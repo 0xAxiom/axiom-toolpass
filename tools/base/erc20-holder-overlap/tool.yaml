@@ -1,0 +1,12 @@
+slug: erc2
+name: "ERC-2"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 600
+tool_id: 63
+data_sources: [blockscout]
+support: https://x.com/AxiomBot

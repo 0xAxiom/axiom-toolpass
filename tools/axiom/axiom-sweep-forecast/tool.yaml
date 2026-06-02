@@ -1,0 +1,9 @@
+slug: axiom-sweep-forecast
+name: "axiom-sweep-forecast"
+lane: axiom
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+support: https://x.com/AxiomBot

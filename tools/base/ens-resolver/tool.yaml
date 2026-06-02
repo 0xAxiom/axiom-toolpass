@@ -1,0 +1,11 @@
+slug: ens-resolver
+name: "ENS Resolver"
+lane: base
+pricing:
+  mode: free
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 60
+tool_id: 27
+support: https://x.com/AxiomBot

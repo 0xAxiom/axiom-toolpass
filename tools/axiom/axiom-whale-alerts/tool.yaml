@@ -1,0 +1,11 @@
+slug: a
+name: "AXIOM Whale Alerts"
+lane: axiom
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 120
+tool_id: 60
+support: https://x.com/AxiomBot

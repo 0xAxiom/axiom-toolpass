@@ -1,0 +1,12 @@
+slug: wallet-profile
+name: "Wallet Profile"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 300
+tool_id: 59
+data_sources: [blockscout]
+support: https://x.com/AxiomBot

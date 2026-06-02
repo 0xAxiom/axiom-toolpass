@@ -1,0 +1,11 @@
+slug: agent-cert-check
+name: "Agent Cert Check"
+lane: agent
+pricing:
+  mode: free
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 60
+tool_id: 40
+support: https://x.com/AxiomBot
