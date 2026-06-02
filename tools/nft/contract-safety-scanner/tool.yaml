@@ -1,0 +1,15 @@
+slug: contract-safety-scanner
+name: Contract Safety Scanner
+lane: nft
+deployable: true
+price_usdc: "0.10"
+gating: nft-pass
+freshness: cached
+cache_ttl_seconds: 3600
+tool_id: 21
+owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+data_sources:
+  - "https://api.basescan.org/api"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"

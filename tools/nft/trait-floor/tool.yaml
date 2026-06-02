@@ -1,0 +1,14 @@
+slug: trait-floor
+name: NFT Trait Floor
+lane: nft
+deployable: true
+price_usdc: "0.03"
+gating: nft-pass
+freshness: cached
+cache_ttl_seconds: 300
+owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+data_sources:
+  - "https://api.opensea.io/api/v2/listings/collection/{slug}/best"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
