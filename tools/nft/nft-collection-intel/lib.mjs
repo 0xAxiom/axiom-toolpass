@@ -43,11 +43,16 @@ function analyzeCollection(info, stats, listings) {
   const floor = total.floor_price ?? null;
   const floorCurrency = total.floor_price_symbol ?? "ETH";
 
-  const vol24h = total.volume ?? 0;
-  const vol7d = stats?.intervals?.find(i => i.interval === "seven_day")?.volume ?? 0;
+  const interval1d  = stats?.intervals?.find(i => i.interval === "one_day")    || {};
+  const interval7d  = stats?.intervals?.find(i => i.interval === "seven_day")  || {};
+  const interval30d = stats?.intervals?.find(i => i.interval === "thirty_day") || {};
 
-  const sales24h = total.sales ?? 0;
-  const avgPrice = total.average_price ?? 0;
+  const vol24h  = interval1d.volume  ?? 0;
+  const vol7d   = interval7d.volume  ?? 0;
+  const vol30d  = interval30d.volume ?? 0;
+
+  const sales24h = interval1d.sales ?? 0;
+  const avgPrice = interval1d.average_price ?? interval7d.average_price ?? 0;
 
   const numOwners = total.num_owners ?? 0;
   const totalSupply = total.count ?? info?.total_supply ?? 0;
@@ -66,12 +71,17 @@ function analyzeCollection(info, stats, listings) {
   }
 
   let sweepProbability = "low";
-  if (listingCount < 5 && vol24h > floor * 10 && floor > 0) sweepProbability = "high";
-  else if (listingCount < 10 && vol24h > floor * 5 && floor > 0) sweepProbability = "medium";
+  if (listingCount === 0) {
+    sweepProbability = "none";
+  } else if (listingCount < 5 && floor > 0 && vol24h > floor * 10) {
+    sweepProbability = "high";
+  } else if (listingCount < 10 && floor > 0 && vol24h > floor * 5) {
+    sweepProbability = "medium";
+  }
 
   return {
     floor: floor ? { price: floor, currency: floorCurrency } : null,
-    volume: { last24h: vol24h, last7d: vol7d },
+    volume: { last24h: vol24h, last7d: vol7d, last30d: vol30d },
     sales: { last24h: sales24h, averagePrice: avgPrice },
     holders: { uniqueOwners: numOwners, totalSupply, ownershipRatio: Math.round(ownershipRatio * 100) + "%" },
     listings: { count: listingCount, sweepProbability },

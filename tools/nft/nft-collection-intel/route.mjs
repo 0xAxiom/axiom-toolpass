@@ -67,8 +67,9 @@ export const tool = {
       volume: {
         type: "object",
         properties: {
-          last24h: { type: "number" },
-          last7d:  { type: "number" },
+          last24h:  { type: "number" },
+          last7d:   { type: "number" },
+          last30d:  { type: "number" },
         },
       },
       sales: {
@@ -90,7 +91,7 @@ export const tool = {
         type: "object",
         properties: {
           count:            { type: "number" },
-          sweepProbability: { type: "string", enum: ["low", "medium", "high"] },
+          sweepProbability: { type: "string", enum: ["none", "low", "medium", "high"] },
         },
       },
       flags:   { type: "array", items: { type: "string" } },
