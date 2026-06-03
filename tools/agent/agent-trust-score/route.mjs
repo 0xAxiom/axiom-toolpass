@@ -90,11 +90,34 @@ export const tool = {
   },
   outputsZod,
 
-  access: { mode: "paid", priceUsdc: "0.02" },
-  cache:  { ttlMs: 300_000 },
-  freshness: { mode: "live" },
+  pricing: {
+    x402: {
+      usdc: "0.02",
+      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      network: "base",
+      description: "Agent trust score — aggregates AgentCheck cert + ERC-8257 tool footprint + onchain Blockscout profile.",
+    },
+  },
+  access: { mode: "paid" },
+
+  rateLimits: { perIp: { rpm: 60 }, perWallet: { rpm: 600 } },
+
+  cache: {
+    keyFields:  ["address"],
+    ttlMs:      300_000,
+    cdnMaxAge:  300,
+    cdnSMaxAge: 300,
+    swrSec:     600,
+  },
+
+  permissions: { requiresOwnershipOf: null },
+  surfaces: { rest: true, market: true, mcp: true },
+  enabled: true,
+  allowedMethods: ["GET", "POST"],
+
+  endpoint: "https://www.clawbots.org/api/tools/agent-trust-score",
 };
 
-export async function handler(input) {
+export async function handler({ input }) {
   return scoreAgent(input.address);
 }
