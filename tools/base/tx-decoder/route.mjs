@@ -133,7 +133,7 @@ export async function handler(ctx) {
 
   if (!result) {
     const err = new Error(`Transaction not found: ${hash}`);
-    err.status = 404;
+    err.httpStatus = 404;
     throw err;
   }
 
