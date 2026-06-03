@@ -44,7 +44,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "Agent Trust Score",
   description:
-    "Composite 0–100 trust score for any Base agent or wallet address. Aggregates three live on-chain signals: AgentCheck certification status (ERC-based cert registry), ERC-8257 tool footprint (how many tools this address has registered on the Base tool registry), and Blockscout onchain profile (tx count, ETH balance, ENS domain, wallet age). Returns a tier label (unknown → emerging → established → trusted → elite) plus per-signal breakdown. Useful for agent discovery, routing decisions, and pre-delegation trust checks.",
+    "Composite 0-100 trust score for any Base agent or wallet. Aggregates AgentCheck certification (+30 pts), ERC-8257 tool footprint (+25 max), and Blockscout onchain profile (tx activity, wallet age, ETH balance, ENS). Returns tier label (unknown to elite) plus per-signal breakdown. For agent discovery, routing decisions, and pre-delegation trust checks.",
   category: "agent",
   owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
   tags: ["agent", "trust", "erc-8257", "agentcheck", "reputation", "scoring", "base", "x402"],
