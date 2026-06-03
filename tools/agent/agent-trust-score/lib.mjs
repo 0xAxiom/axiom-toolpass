@@ -7,7 +7,10 @@
  *   3. Blockscout onchain profile (tx count, ETH balance, ENS, wallet age)
  *
  * No side effects. No req/res. Cache is module-scoped (Map, 5-min TTL).
+ * Uses viem encodeFunctionData/decodeFunctionResult for correct ABI encoding.
  */
+
+import { encodeFunctionData, decodeFunctionResult } from "viem";
 
 const BASE_RPC      = process.env.BASE_RPC_URL || "https://mainnet.base.org";
 const BLOCKSCOUT    = "https://base.blockscout.com/api/v2";
@@ -19,7 +22,7 @@ const _cache = new Map();
 
 // ── RPC helpers ────────────────────────────────────────────────────────────
 
-async function ethCall(to, data) {
+async function ethCallRaw(to, data) {
   const r = await fetch(BASE_RPC, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -34,80 +37,74 @@ async function ethCall(to, data) {
   return j.result;
 }
 
-function encodeAddress(addr) {
-  return "0x" + addr.slice(2).toLowerCase().padStart(64, "0");
-}
-
-function encodeUint256(n) {
-  return "0x" + BigInt(n).toString(16).padStart(64, "0");
-}
-
-function decodeBytes32(hex) {
-  return hex?.length >= 66 ? hex.slice(0, 66) : null;
-}
-
-function decodeBool(hex) {
-  return BigInt(hex || "0x0") !== 0n;
-}
-
-function decodeUint256(hex) {
-  return hex && hex !== "0x" ? Number(BigInt(hex)) : 0;
-}
-
 // ── AgentCheck ────────────────────────────────────────────────────────────
 
-const CERT_SELECTORS = {
-  isCertified:   "0x7d9a474b", // isCertified(address)
-  getCertHash:   "0x8da05b72", // getCertHash(address)
-  getBatteryHash:"0x24da2afd", // getBatteryHash(address)
-};
+const CERT_ABI = [
+  { type: "function", name: "isCertified",    inputs: [{ type: "address" }], outputs: [{ type: "bool" }],    stateMutability: "view" },
+  { type: "function", name: "getCertHash",     inputs: [{ type: "address" }], outputs: [{ type: "bytes32" }], stateMutability: "view" },
+  { type: "function", name: "getBatteryHash",  inputs: [{ type: "address" }], outputs: [{ type: "bytes32" }], stateMutability: "view" },
+];
 
 const ZERO_HASH = "0x" + "0".repeat(64);
 
 async function fetchCert(addr) {
-  const padded = encodeAddress(addr);
+  const args = [addr];
   const [certRaw, certHashRaw, batteryRaw] = await Promise.allSettled([
-    ethCall(CERT_REGISTRY, CERT_SELECTORS.isCertified   + padded.slice(2)),
-    ethCall(CERT_REGISTRY, CERT_SELECTORS.getCertHash   + padded.slice(2)),
-    ethCall(CERT_REGISTRY, CERT_SELECTORS.getBatteryHash + padded.slice(2)),
+    ethCallRaw(CERT_REGISTRY, encodeFunctionData({ abi: CERT_ABI, functionName: "isCertified",   args })),
+    ethCallRaw(CERT_REGISTRY, encodeFunctionData({ abi: CERT_ABI, functionName: "getCertHash",    args })),
+    ethCallRaw(CERT_REGISTRY, encodeFunctionData({ abi: CERT_ABI, functionName: "getBatteryHash", args })),
   ]);
 
-  const isCertified  = certRaw.status === "fulfilled"    ? decodeBool(certRaw.value)        : false;
-  const certHash     = certHashRaw.status === "fulfilled" ? decodeBytes32(certHashRaw.value) : null;
-  const batteryHash  = batteryRaw.status === "fulfilled"  ? decodeBytes32(batteryRaw.value)  : null;
+  const isCertified = certRaw.status === "fulfilled"
+    ? Boolean(decodeFunctionResult({ abi: CERT_ABI, functionName: "isCertified",   data: certRaw.value }))
+    : false;
+
+  const certHash = certHashRaw.status === "fulfilled"
+    ? String(decodeFunctionResult({ abi: CERT_ABI, functionName: "getCertHash",    data: certHashRaw.value }))
+    : null;
+
+  const batteryHash = batteryRaw.status === "fulfilled"
+    ? String(decodeFunctionResult({ abi: CERT_ABI, functionName: "getBatteryHash", data: batteryRaw.value }))
+    : null;
 
   return {
     isCertified,
-    certHash:    certHash    !== ZERO_HASH ? certHash    : null,
-    batteryHash: batteryHash !== ZERO_HASH ? batteryHash : null,
+    certHash:    certHash    && certHash    !== ZERO_HASH ? certHash    : null,
+    batteryHash: batteryHash && batteryHash !== ZERO_HASH ? batteryHash : null,
   };
 }
 
 // ── ERC-8257 tool count ────────────────────────────────────────────────────
-// getToolCount() → uint256  (selector 0xa4342e0b — computed from sig)
-// getToolConfig(uint256) → (string, bytes32, address)
 
-const SEL_TOOL_COUNT  = "0xa4342e0b";
-const SEL_TOOL_CONFIG = "0x9b0d6e10";
+const TOOL_ABI = [
+  { type: "function", name: "getToolCount",  inputs: [],                      outputs: [{ type: "uint256" }],                                        stateMutability: "view" },
+  { type: "function", name: "getToolConfig", inputs: [{ type: "uint256", name: "toolId" }], outputs: [{ type: "string" }, { type: "bytes32" }, { type: "address" }], stateMutability: "view" },
+];
 
 async function fetchToolCountForCreator(addr) {
-  const totalRaw = await ethCall(TOOL_REGISTRY, SEL_TOOL_COUNT).catch(() => "0x0");
-  const total = decodeUint256(totalRaw);
+  const totalRaw = await ethCallRaw(
+    TOOL_REGISTRY,
+    encodeFunctionData({ abi: TOOL_ABI, functionName: "getToolCount", args: [] }),
+  ).catch(() => null);
+
+  if (!totalRaw || totalRaw === "0x") return 0;
+
+  const total = Number(decodeFunctionResult({ abi: TOOL_ABI, functionName: "getToolCount", data: totalRaw }));
   if (total === 0) return 0;
 
   const lowerAddr = addr.toLowerCase();
   let count = 0;
 
-  // Walk registry — sequential to avoid rate-limiting on public RPC
+  // Sequential walk to avoid rate-limiting on public RPC
   for (let i = 1; i <= total; i++) {
     try {
-      const calldata = SEL_TOOL_CONFIG + encodeUint256(i).slice(2);
-      const raw = await ethCall(TOOL_REGISTRY, calldata);
+      const raw = await ethCallRaw(
+        TOOL_REGISTRY,
+        encodeFunctionData({ abi: TOOL_ABI, functionName: "getToolConfig", args: [BigInt(i)] }),
+      );
       if (!raw || raw === "0x") continue;
-      // ABI decode: (string metadataURI, bytes32 metadataHash, address owner)
-      // address is the last 20 bytes of the third 32-byte slot
-      const ownerHex = "0x" + raw.slice(-40);
-      if (ownerHex.toLowerCase() === lowerAddr) count++;
+      const [, , owner] = decodeFunctionResult({ abi: TOOL_ABI, functionName: "getToolConfig", data: raw });
+      if (String(owner).toLowerCase() === lowerAddr) count++;
     } catch {
       // skip bad entry
     }
@@ -119,31 +116,26 @@ async function fetchToolCountForCreator(addr) {
 
 async function fetchBlockscoutProfile(addr) {
   const [infoRes, countersRes] = await Promise.allSettled([
-    fetch(`${BLOCKSCOUT}/addresses/${addr}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) }),
-    fetch(`${BLOCKSCOUT}/addresses/${addr}/counters`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) }),
+    fetch(`${BLOCKSCOUT}/addresses/${addr}`,           { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) }),
+    fetch(`${BLOCKSCOUT}/addresses/${addr}/counters`,  { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) }),
   ]);
 
   const info     = infoRes.status === "fulfilled"     && infoRes.value.ok     ? await infoRes.value.json()     : null;
   const counters = countersRes.status === "fulfilled" && countersRes.value.ok ? await countersRes.value.json() : null;
 
-  const txCount   = counters?.transactions_count ? parseInt(counters.transactions_count, 10) : 0;
-  const tokenTxs  = counters?.token_transfers_count ? parseInt(counters.token_transfers_count, 10) : 0;
+  const txCount    = counters?.transactions_count ? parseInt(counters.transactions_count, 10) : 0;
   const balanceWei = info?.coin_balance || "0";
   const ethBalance = Number(BigInt(balanceWei || "0")) / 1e18;
   const ensName    = info?.ens_domain_name || null;
-  const isContract = info?.is_contract || false;
+  const isContract = Boolean(info?.is_contract);
 
-  // Approximate age from Blockscout "first_tx_timestamp" if present in address info
   let ageDays = 0;
-  if (info?.creation_tx_hash || info?.first_tx_timestamp) {
-    const ts = info.creation_tx_hash ? null : info.first_tx_timestamp;
-    if (ts) {
-      const msAgo = Date.now() - new Date(ts).getTime();
-      ageDays = Math.floor(msAgo / 86_400_000);
-    }
+  if (info?.first_tx_timestamp) {
+    const msAgo = Date.now() - new Date(info.first_tx_timestamp).getTime();
+    ageDays = Math.max(0, Math.floor(msAgo / 86_400_000));
   }
 
-  return { txCount, tokenTxs, ethBalance, ensName, isContract, ageDays };
+  return { txCount, ethBalance, ensName, isContract, ageDays };
 }
 
 // ── Scoring ────────────────────────────────────────────────────────────────
@@ -172,36 +164,36 @@ function computeScore(cert, toolCount, chain) {
   }
 
   // Tx activity (max 15)
-  if (chain.txCount >= 1000) { score += 15; signals.push(`${chain.txCount} txs — very active (+15)`); }
-  else if (chain.txCount >= 100) { score += 10; signals.push(`${chain.txCount} txs — active (+10)`); }
-  else if (chain.txCount >= 10) { score += 5; signals.push(`${chain.txCount} txs (+5)`); }
-  else { signals.push(`${chain.txCount} txs — low activity (0)`); }
+  if (chain.txCount >= 1000)      { score += 15; signals.push(`${chain.txCount} txs — very active (+15)`); }
+  else if (chain.txCount >= 100)  { score += 10; signals.push(`${chain.txCount} txs — active (+10)`); }
+  else if (chain.txCount >= 10)   { score += 5;  signals.push(`${chain.txCount} txs (+5)`); }
+  else                            { signals.push(`${chain.txCount} txs — low activity (0)`); }
 
   // Wallet age (max 15)
-  if (chain.ageDays >= 365) { score += 15; signals.push(`wallet age ${chain.ageDays}d — veteran (+15)`); }
-  else if (chain.ageDays >= 90) { score += 10; signals.push(`wallet age ${chain.ageDays}d (+10)`); }
-  else if (chain.ageDays >= 30) { score += 5; signals.push(`wallet age ${chain.ageDays}d (+5)`); }
-  else if (chain.ageDays > 0) { signals.push(`wallet age ${chain.ageDays}d — very new (0)`); }
-  else { signals.push("wallet age unknown (0)"); }
+  if (chain.ageDays >= 365)       { score += 15; signals.push(`wallet age ${chain.ageDays}d — veteran (+15)`); }
+  else if (chain.ageDays >= 90)   { score += 10; signals.push(`wallet age ${chain.ageDays}d (+10)`); }
+  else if (chain.ageDays >= 30)   { score += 5;  signals.push(`wallet age ${chain.ageDays}d (+5)`); }
+  else if (chain.ageDays > 0)     { signals.push(`wallet age ${chain.ageDays}d — very new (0)`); }
+  else                            { signals.push("wallet age unknown (0)"); }
 
   // ETH balance (max 5)
-  if (chain.ethBalance >= 0.1) { score += 5; signals.push(`${chain.ethBalance.toFixed(4)} ETH balance (+5)`); }
-  else { signals.push(`${chain.ethBalance.toFixed(4)} ETH balance (0)`); }
+  if (chain.ethBalance >= 0.1)    { score += 5;  signals.push(`${chain.ethBalance.toFixed(4)} ETH (+5)`); }
+  else                            { signals.push(`${chain.ethBalance.toFixed(6)} ETH (0)`); }
 
   // ENS (max 5)
-  if (chain.ensName) { score += 5; signals.push(`ENS: ${chain.ensName} (+5)`); }
+  if (chain.ensName)              { score += 5;  signals.push(`ENS: ${chain.ensName} (+5)`); }
 
   // Contract penalty
-  if (chain.isContract) { score = Math.max(0, score - 10); signals.push("address is a contract (-10)"); }
+  if (chain.isContract)           { score = Math.max(0, score - 10); signals.push("address is a contract (-10)"); }
 
   score = Math.max(0, Math.min(100, score));
 
   let tier;
-  if (score >= 80) tier = "elite";
+  if (score >= 80)      tier = "elite";
   else if (score >= 60) tier = "trusted";
   else if (score >= 40) tier = "established";
   else if (score >= 20) tier = "emerging";
-  else tier = "unknown";
+  else                  tier = "unknown";
 
   return { score, tier, signals };
 }
@@ -213,11 +205,10 @@ export async function scoreAgent(address) {
   const cached = _cache.get(addr);
   if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
 
-  // Fan out: cert + tool count + chain profile in parallel
   const [cert, toolCount, chain] = await Promise.all([
     fetchCert(addr).catch(() => ({ isCertified: false, certHash: null, batteryHash: null })),
     fetchToolCountForCreator(addr).catch(() => 0),
-    fetchBlockscoutProfile(addr).catch(() => ({ txCount: 0, tokenTxs: 0, ethBalance: 0, ensName: null, isContract: false, ageDays: 0 })),
+    fetchBlockscoutProfile(addr).catch(() => ({ txCount: 0, ethBalance: 0, ensName: null, isContract: false, ageDays: 0 })),
   ]);
 
   const { score, tier, signals } = computeScore(cert, toolCount, chain);
