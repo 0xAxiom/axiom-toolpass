@@ -1,17 +1,20 @@
 /**
  * nft-holder-overlap — pure API logic. Called by route.mjs handler.
  *
- * Fetches the holder sets for two OpenSea collections and returns:
- *   - overlapCount: wallets that hold both
- *   - overlapPct: overlap as a fraction of the smaller holder set
- *   - jaccardIndex: |A ∩ B| / |A ∪ B|
- *   - topOverlapWallets: up to 25 wallets that hold both (sorted by total NFT count desc)
+ * Resolves OpenSea collection slugs → contract addresses, then uses
+ * Blockscout token-holders API to build holder sets and compute overlap.
  *
- * Data source: OpenSea v2 /collections/{slug}/nfts with owner field.
- * Bounded by maxPages per collection to cap latency.
+ * Data sources:
+ *   - OpenSea v2 /collection/{slug} → contract address + chain
+ *   - Blockscout /tokens/{address}/holders → holder enumeration
  */
 
-const BASE = "https://api.opensea.io/api/v2";
+const OS_BASE = "https://api.opensea.io/api/v2";
+
+const BLOCKSCOUT = {
+  ethereum: "https://eth.blockscout.com/api/v2",
+  base: "https://base.blockscout.com/api/v2",
+};
 
 function requireKey() {
   const k = process.env.OPENSEA_API_KEY;
@@ -20,7 +23,7 @@ function requireKey() {
 }
 
 async function osGet(path, apiKey) {
-  const url = `${BASE}${path}`;
+  const url = `${OS_BASE}${path}`;
   const res = await fetch(url, {
     headers: { "x-api-key": apiKey, accept: "application/json" },
   });
@@ -31,55 +34,62 @@ async function osGet(path, apiKey) {
   return res.json();
 }
 
-/**
- * Fetch all NFTs for a collection and return a Map<ownerAddress, count>.
- * Uses the /collections/{slug}/nfts endpoint which includes `owners` per token.
- * Falls back to /chain/ethereum/nfts/{contract}/{id} if needed.
- *
- * NOTE: OpenSea's v2 collection NFT list returns `nfts[].owners[]` — we use
- * that to build a holder set without needing per-wallet queries.
- */
-async function fetchOwnerMap(slug, apiKey, maxPages) {
-  const ownerCount = new Map(); // address → number of tokens held
-  let cursor = null;
+async function resolveCollection(slug, apiKey) {
+  const data = await osGet(`/collections/${encodeURIComponent(slug)}`, apiKey);
+  const contracts = data.contracts || [];
+  if (contracts.length === 0) throw new Error(`No contracts found for collection ${slug}`);
+  const c = contracts[0];
+  const chain = (c.chain || "ethereum").toLowerCase();
+  return { address: c.address, chain, name: data.name || slug };
+}
+
+async function fetchHolders(contractAddress, chain, maxPages) {
+  const base = BLOCKSCOUT[chain] || BLOCKSCOUT.ethereum;
+  const holders = new Map();
+  let nextParams = null;
   let pagesScanned = 0;
 
   for (let page = 0; page < maxPages; page++) {
-    const qs = `limit=200&include_orders=false${cursor ? `&next=${encodeURIComponent(cursor)}` : ""}`;
-    const data = await osGet(`/collections/${encodeURIComponent(slug)}/nfts?${qs}`, apiKey);
-
-    if (Array.isArray(data.nfts)) {
-      for (const nft of data.nfts) {
-        const owners = Array.isArray(nft.owners) ? nft.owners : [];
-        for (const o of owners) {
-          const addr = (o.address || "").toLowerCase();
-          if (!addr || addr === "0x0000000000000000000000000000000000000000") continue;
-          ownerCount.set(addr, (ownerCount.get(addr) ?? 0) + (o.quantity ?? 1));
-        }
-      }
+    const qs = nextParams || "";
+    const url = `${base}/tokens/${contractAddress}/holders${qs ? "?" + qs : ""}`;
+    const res = await fetch(url, { headers: { accept: "application/json" } });
+    if (!res.ok) {
+      if (page === 0) throw new Error(`Blockscout ${res.status} for ${contractAddress} on ${chain}`);
+      break;
     }
-
+    const data = await res.json();
+    const items = data.items || [];
+    for (const item of items) {
+      const addr = (item.address?.hash || "").toLowerCase();
+      if (!addr || addr === "0x0000000000000000000000000000000000000000") continue;
+      const qty = parseInt(item.value || "1", 10);
+      holders.set(addr, (holders.get(addr) ?? 0) + (isNaN(qty) ? 1 : qty));
+    }
     pagesScanned++;
-    if (!data.next) break;
-    cursor = data.next;
+    if (!data.next_page_params) break;
+    const np = data.next_page_params;
+    nextParams = Object.entries(np).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   }
 
-  return { ownerCount, pagesScanned };
+  return { holders, pagesScanned };
 }
 
 export async function computeHolderOverlap({ collectionA, collectionB, maxPages = 10 }) {
   const apiKey = requireKey();
 
-  // Fetch both collections in parallel.
-  const [aResult, bResult] = await Promise.all([
-    fetchOwnerMap(collectionA, apiKey, maxPages),
-    fetchOwnerMap(collectionB, apiKey, maxPages),
+  const [infoA, infoB] = await Promise.all([
+    resolveCollection(collectionA, apiKey),
+    resolveCollection(collectionB, apiKey),
   ]);
 
-  const mapA = aResult.ownerCount;
-  const mapB = bResult.ownerCount;
+  const [aResult, bResult] = await Promise.all([
+    fetchHolders(infoA.address, infoA.chain, maxPages),
+    fetchHolders(infoB.address, infoB.chain, maxPages),
+  ]);
 
-  // Compute overlap.
+  const mapA = aResult.holders;
+  const mapB = bResult.holders;
+
   const overlapWallets = [];
   for (const [addr, countA] of mapA) {
     if (mapB.has(addr)) {
@@ -87,7 +97,6 @@ export async function computeHolderOverlap({ collectionA, collectionB, maxPages 
     }
   }
 
-  // Sort by total holdings desc for the top-wallet list.
   overlapWallets.sort((a, b) => (b.countA + b.countB) - (a.countA + a.countB));
 
   const holdersA = mapA.size;
@@ -116,7 +125,7 @@ export async function computeHolderOverlap({ collectionA, collectionB, maxPages 
     pagesScannedB: bResult.pagesScanned,
     note:
       (aResult.pagesScanned >= maxPages || bResult.pagesScanned >= maxPages)
-        ? `Holder set may be incomplete — hit maxPages (${maxPages}) limit for one or both collections. Increase maxPages for a more accurate result.`
+        ? `Holder set may be incomplete — hit maxPages (${maxPages}) limit. Increase maxPages for more accurate results.`
         : null,
     fetchedAt: new Date().toISOString(),
   };
