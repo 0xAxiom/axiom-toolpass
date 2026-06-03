@@ -1,0 +1,17 @@
+slug: agent-trust-score
+name: Agent Trust Score
+lane: agent
+deployable: true
+price_usdc: "0.02"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 300
+owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+data_sources:
+  - "https://base.blockscout.com/api/v2"
+  - "https://mainnet.base.org"
+  - "contract:0x803A8988E40CBb54897e5782A6A589d907A5B03A"  # AgentCheck registry
+  - "contract:0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1"  # ERC-8257 tool registry
+trust_signals:
+  evidence_required: false
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
