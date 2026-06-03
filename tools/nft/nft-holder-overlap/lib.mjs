@@ -52,7 +52,13 @@ async function fetchHolders(contractAddress, chain, maxPages) {
   for (let page = 0; page < maxPages; page++) {
     const qs = nextParams || "";
     const url = `${base}/tokens/${contractAddress}/holders${qs ? "?" + qs : ""}`;
-    const res = await fetch(url, { headers: { accept: "application/json" } });
+    let res;
+    try {
+      res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(25_000) });
+    } catch (e) {
+      if (e.name === "TimeoutError" || e.name === "AbortError") break;
+      throw e;
+    }
     if (!res.ok) {
       if (page === 0) throw new Error(`Blockscout ${res.status} for ${contractAddress} on ${chain}`);
       break;

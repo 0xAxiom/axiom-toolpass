@@ -1,25 +1,42 @@
 const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
+const PAGE_TIMEOUT_MS = 25_000;
 
 async function fetchHolders(tokenAddress, maxPages = 5) {
   const holders = new Map();
   let next = null;
   let pagesWalked = 0;
+  let timedOut = false;
 
   for (let page = 0; page < maxPages; page++) {
     const addr = tokenAddress.toLowerCase();
     const url = next
       ? `${BLOCKSCOUT}${next}`
       : `${BLOCKSCOUT}/tokens/${addr}/holders`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-    if (!r.ok) throw new Error(`Blockscout holders returned ${r.status} for ${tokenAddress}`);
+    let r;
+    try {
+      r = await fetch(url, { signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) });
+    } catch (e) {
+      if (e.name === "TimeoutError" || e.name === "AbortError") {
+        timedOut = true;
+        break;
+      }
+      throw e;
+    }
+    if (!r.ok) {
+      if (page === 0) throw Object.assign(
+        new Error(`Blockscout returned ${r.status} for token ${tokenAddress}. Verify the address is a valid ERC-20 on Base.`),
+        { httpStatus: r.status === 422 ? 400 : 502 }
+      );
+      break;
+    }
     const data = await r.json();
     pagesWalked++;
 
     for (const item of data.items || []) {
-      const addr = (item.address?.hash || item.address || "").toLowerCase();
-      if (!addr) continue;
+      const a = (item.address?.hash || item.address || "").toLowerCase();
+      if (!a) continue;
       const balance = BigInt(item.value || "0");
-      holders.set(addr, balance);
+      holders.set(a, balance);
     }
 
     next = data.next_page_params
@@ -28,7 +45,7 @@ async function fetchHolders(tokenAddress, maxPages = 5) {
     if (!next) break;
   }
 
-  return { holders, pagesWalked, hitLimit: next !== null };
+  return { holders, pagesWalked, hitLimit: next !== null, timedOut };
 }
 
 export async function computeErc20Overlap({ tokenA, tokenB, minBalanceA, minBalanceB, maxPages = 5 }) {
@@ -82,9 +99,11 @@ export async function computeErc20Overlap({ tokenA, tokenB, minBalanceA, minBala
     topOverlapWallets: overlap.slice(0, 25),
     pagesScannedA: resultA.pagesWalked,
     pagesScannedB: resultB.pagesWalked,
-    note: (resultA.hitLimit || resultB.hitLimit)
-      ? "maxPages limit reached — results may be incomplete. Increase maxPages for fuller coverage."
-      : null,
+    note: (resultA.timedOut || resultB.timedOut)
+      ? "Blockscout timed out on one or both tokens — large holder sets may not be fully enumerable. Results are partial."
+      : (resultA.hitLimit || resultB.hitLimit)
+        ? "maxPages limit reached — results may be incomplete. Increase maxPages for fuller coverage."
+        : null,
     fetchedAt: new Date().toISOString(),
   };
 }
