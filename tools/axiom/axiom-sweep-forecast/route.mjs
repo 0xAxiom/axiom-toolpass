@@ -1,33 +1,15 @@
 /**
- * axiom-sweep-forecast
+ * axiom-sweep-forecast — route adapter.
  *
- * Pure data-gathering logic. No HTTP. Importable from the api handler.
+ * Exports `tool` (descriptor) + `handler` (pure async ctx → result).
+ * The HTTP entrypoint is api/tools/axiom-sweep-forecast.mjs (3-line shim).
  *
- * Given an OpenSea collection slug, returns:
- *   - current floor (from OpenSea stats)
- *   - sweep ladder: cost to buy N items at N = 1, 5, 10, 25
- *   - listings depth: count of active listings at each 5% price band
- *     above floor (up to floor * 1.5)
- *   - velocity: 24h + 7d sale counts and ETH volume (from events feed)
- *   - 24h forward floor projection: simple supply/demand model where
- *     projected_floor = floor * (1 + (24h_sale_count - 24h_listing_count)
- *                                  / max(active_listings, 1)) capped to ±25%
- *   - thin/thick listing-ladder grade:
- *       thin   — fewer than 10 listings within 10% of floor
- *       normal — 10–40 listings within 10% of floor
- *       thick  — 40+ listings within 10% of floor
- *
- * Why this exists: agents sweeping NFTs need to know whether they'll move
- * the floor and which direction the floor is heading on its own. Raw floor
- * + raw 24h volume from a stats endpoint doesn't answer either question.
- *
- * Usage:
- *   node index.mjs --collection normies
- *   node index.mjs --collection normies --pretty
- *
- * Inputs:
- *   collection — OpenSea slug (required)
+ * Paid x402: $0.02 USDC per call (AXIOM Tool Pass holders bypass via SIWE).
+ * Given an OpenSea collection slug, returns floor, sweep ladder, listings
+ * depth, velocity, 24h forward projection, and listing-ladder grade.
  */
+
+import { z } from "zod";
 
 const OPENSEA_API_KEY = process.env.OPENSEA_API_KEY || "";
 const OPENSEA_BASE    = "https://api.opensea.io/api/v2";
@@ -294,39 +276,78 @@ export async function getSweepForecast({ collection } = {}) {
   };
 }
 
-// CLI mode
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const args = process.argv.slice(2);
-  const idx  = args.indexOf("--collection");
-  const slug = idx >= 0 ? args[idx + 1] : null;
-  const pretty = args.includes("--pretty");
+const ENDPOINT = "https://www.clawbots.org/api/tools/axiom-sweep-forecast";
 
-  if (!slug) {
-    console.error("usage: node index.mjs --collection <slug> [--pretty]");
-    process.exit(1);
-  }
+const inputsZod = z.object({
+  collection: z.string().min(1).max(200),
+}).strict();
 
-  try {
-    const data = await getSweepForecast({ collection: slug });
-    if (pretty) {
-      console.log(`\n${data.collection.name} (${data.collection.slug}) — ${data.collection.chain}`);
-      console.log(`Floor: ${data.floor.eth} ${data.floor.symbol}`);
-      console.log(`Active listings: ${data.listings.active} (depth: ${data.listings.depth.grade})`);
-      console.log(`24h volume: ${data.volume24h.eth.toFixed(3)} ETH across ${data.volume24h.sales} sales`);
-      console.log("\nSweep costs (ETH):");
-      for (const n of SWEEP_SIZES) {
-        const s = data.sweep[n];
-        if (s.incomplete) console.log(`  ${n}: only ${s.available} listed (${s.costEth.toFixed(4)} ETH)`);
-        else              console.log(`  ${n}: ${s.costEth.toFixed(4)} (avg ${s.avgEth.toFixed(4)}, top ${s.topEth.toFixed(4)})`);
-      }
-      if (data.projection) {
-        console.log(`\n24h projection: floor → ${data.projection.floorEth.toFixed(4)} ETH (${(data.projection.movePct * 100).toFixed(1)}%, ${data.projection.interpretation})`);
-      }
-    } else {
-      console.log(JSON.stringify(data, null, 2));
-    }
-  } catch (err) {
-    console.error("error:", err.message);
-    process.exit(1);
-  }
+export const tool = {
+  slug: "axiom-sweep-forecast",
+  version: "1.0.0",
+  displayName: "NFT Sweep Forecast",
+  description:
+    "NFT sweep cost calculator + floor projection. Given an OpenSea collection slug, returns current floor, sweep ladder (cost to buy 1/5/10/25), listings depth by 5% price bands, 24h velocity, and a forward floor projection based on supply/demand dynamics. Helps agents decide when and how aggressively to sweep. $0.02 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
+  category: "axiom",
+  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  tags: ["nft", "opensea", "sweep", "floor", "forecast", "listings"],
+
+  inputs: {
+    type: "object",
+    properties: {
+      collection: {
+        type: "string",
+        description: "OpenSea collection slug (e.g. 'normies')",
+      },
+    },
+    required: ["collection"],
+    additionalProperties: false,
+  },
+  inputsZod,
+
+  outputs: {
+    type: "object",
+    properties: {
+      collection: { type: "object" },
+      fetchedAt:  { type: "string", format: "date-time" },
+      floor:      { type: "object" },
+      volume24h:  { type: "object" },
+      listings:   { type: "object" },
+      sweep:      { type: "object" },
+      projection: { type: "object" },
+    },
+  },
+
+  pricing: {
+    x402: {
+      usdc: "0.02",
+      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      network: "base",
+      description: "NFT sweep forecast — floor projection + sweep ladder",
+    },
+    pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
+  },
+  access: { mode: "paid" },
+
+  rateLimits: { perIp: { rpm: 10 }, perWallet: { rpm: 60 } },
+
+  cache: {
+    keyFields:  ["collection"],
+    ttlMs:      120_000,
+    cdnMaxAge:  120,
+    cdnSMaxAge: 120,
+    swrSec:     240,
+  },
+
+  permissions: { requiresOwnershipOf: null },
+  surfaces: { rest: true, market: true, mcp: true },
+  enabled: true,
+  onChain: { toolId: null },
+  allowedMethods: ["GET"],
+
+  endpoint: ENDPOINT,
+};
+
+export async function handler({ input }) {
+  return getSweepForecast({ collection: input.collection });
 }
