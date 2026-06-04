@@ -129,7 +129,17 @@ export const tool = {
 export async function handler(ctx) {
   const { hash } = ctx.input;
 
-  const result = await decodeTx(hash);
+  let result;
+  try {
+    result = await decodeTx(hash);
+  } catch (e) {
+    if (e.name === "TimeoutError" || e.name === "AbortError") {
+      const err = new Error("Blockscout API timed out — try again shortly");
+      err.httpStatus = 504;
+      throw err;
+    }
+    throw e;
+  }
 
   if (!result) {
     const err = new Error(`Transaction not found: ${hash}`);

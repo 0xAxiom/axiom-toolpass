@@ -8,6 +8,7 @@
 
 const BASE_BLOCKSCOUT = "https://base.blockscout.com/api/v2";
 const CACHE_TTL = 60_000; // 1 min
+const FETCH_TIMEOUT = 15_000;
 const WEI = 1_000_000_000_000_000_000n;
 const GWEI = 1_000_000_000n;
 
@@ -17,7 +18,7 @@ async function bsFetch(path) {
   const url = `${BASE_BLOCKSCOUT}${path}`;
   const res = await fetch(url, {
     headers: { "Accept": "application/json" },
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT),
   });
   if (!res.ok) {
     if (res.status === 404) return null;
