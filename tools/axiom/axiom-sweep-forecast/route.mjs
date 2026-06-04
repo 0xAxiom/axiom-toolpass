@@ -343,7 +343,7 @@ export const tool = {
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
   onChain: { toolId: null },
-  allowedMethods: ["GET"],
+  allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
 };
