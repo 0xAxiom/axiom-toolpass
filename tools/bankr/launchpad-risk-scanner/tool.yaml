@@ -1,0 +1,42 @@
+slug: launchpad-risk-scanner
+version: 1.0.0
+displayName: Launchpad Token Risk Scanner
+description: >
+  Composite risk analysis for launchpad tokens (Bankr, Clanker, etc.).
+  Aggregates deployer track record, holder concentration, liquidity depth,
+  and social signals into a 0-100 risk score with per-signal breakdown.
+  One $1 call replaces 10+ individual lookups.
+category: defi
+lane: bankr
+owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+tags:
+  - bankr
+  - launchpad
+  - risk
+  - token
+  - due-diligence
+  - base
+  - defi
+
+pricing:
+  x402:
+    usdc: "1.00"
+    network: base
+
+access:
+  mode: paid
+
+inputs:
+  type: object
+  properties:
+    address:
+      type: string
+      description: Token contract address on Base
+      pattern: "^0x[0-9a-fA-F]{40}$"
+  required:
+    - address
+
+surfaces:
+  rest: true
+  market: true
+  mcp: true
