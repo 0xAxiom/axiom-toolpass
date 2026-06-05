@@ -120,6 +120,7 @@ export const tool = {
 
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: false, mcp: true },
+  onChain: { toolId: 58 },
   enabled: true,
   allowedMethods: ["GET", "POST"],
   endpoint: ENDPOINT,
