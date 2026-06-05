@@ -7,7 +7,7 @@ gating: nft-pass
 freshness: cached
 cache_ttl_seconds: 300
 tool_id: 23
-owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 data_sources:
   - "https://api.opensea.io/api/v2/collections/{slug}"
   - "https://api.opensea.io/api/v2/collections/{slug}/stats"

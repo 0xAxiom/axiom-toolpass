@@ -27,7 +27,7 @@ export const tool = {
   description:
     "Computes holder overlap between two ERC-20 tokens on Base. Returns the number of wallets holding both tokens (above optional minimum balances), overlap percentage, Jaccard similarity index, and top-25 shared wallets by combined holdings. Useful for community analysis, airdrop targeting, and token ecosystem research.",
   category: "base",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["erc20", "token", "holders", "overlap", "analysis", "airdrop", "base"],
 
   inputs: {
@@ -104,7 +104,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.05",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "ERC-20 holder overlap analysis on Base via Blockscout.",
     },

@@ -46,7 +46,7 @@ export const tool = {
   description:
     "Composite 0-100 trust score for any Base agent or wallet. Aggregates AgentCheck certification (+30 pts), ERC-8257 tool footprint (+25 max), and Blockscout onchain profile (tx activity, wallet age, ETH balance, ENS). Returns tier label (unknown to elite) plus per-signal breakdown. For agent discovery, routing decisions, and pre-delegation trust checks.",
   category: "agent",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["agent", "trust", "erc-8257", "agentcheck", "reputation", "scoring", "base", "x402"],
 
   inputs: {
@@ -93,7 +93,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.02",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Agent trust score — aggregates AgentCheck cert + ERC-8257 tool footprint + onchain Blockscout profile.",
     },

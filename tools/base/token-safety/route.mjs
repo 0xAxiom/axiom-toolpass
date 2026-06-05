@@ -15,7 +15,7 @@ export const tool = {
   description:
     "Pre-execution token safety scan. Checks for honeypots, sell restrictions, hidden owners, balance manipulation, excessive taxes, proxy contracts, blacklists, and more. Powered by GoPlus Security + Blockscout verification. Returns a risk level (DANGEROUS / HIGH_RISK / MEDIUM_RISK / LOW_RISK / LIKELY_SAFE) with detailed findings. Use before any trade or token interaction.",
   category: "base",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["security", "token", "honeypot", "safety", "goplus", "pre-trade", "agent"],
 
   inputs: {
@@ -80,7 +80,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.02",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Token safety scan via GoPlus Security + Blockscout.",
     },

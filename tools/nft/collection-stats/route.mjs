@@ -87,7 +87,7 @@ export const tool = {
   description:
     "NFT collection health snapshot from OpenSea: floor price, 24h volume, total sales, owner count with distribution percentage, creator royalty vs protocol fee split, and top-5 live bids. Multi-slug compare supported (up to 5 slugs per request). 5-minute cache.",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["opensea", "nft", "collection", "floor", "volume", "base"],
 
   inputs: {
@@ -124,7 +124,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.02",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Per-call collection health snapshot",
     },

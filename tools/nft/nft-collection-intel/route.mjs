@@ -27,7 +27,7 @@ export const tool = {
   description:
     "NFT collection intelligence via OpenSea. Returns floor price, volume, holder distribution, listing depth, wash trading indicators, and sweep probability for any collection. 5min cache. $0.03 USDC per call; AXIOM Tool Pass holders get free access.",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["nft", "collection", "floor-price", "opensea", "analytics", "base"],
 
   inputs: {
@@ -114,7 +114,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.03",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "NFT collection intelligence",
     },

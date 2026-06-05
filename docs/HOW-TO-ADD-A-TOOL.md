@@ -56,7 +56,7 @@ price_usdc: "0"             # "0" for free, "0.05"+ for paid
 gating: nft-pass            # nft-pass | none
 freshness: live             # live | cached | static
 cache_ttl_seconds: 60
-owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 data_sources:
   - "https://example.com"   # cite anything the handler fetches
 trust_signals:

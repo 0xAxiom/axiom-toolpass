@@ -6,7 +6,7 @@ price_usdc: "0.02"
 gating: nft-pass
 freshness: live
 cache_ttl_seconds: 300
-owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 data_sources:
   - "https://base.blockscout.com/api/v2"
   - "https://mainnet.base.org"
@@ -15,3 +15,4 @@ data_sources:
 trust_signals:
   evidence_required: false
 support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
+tool_id: 64

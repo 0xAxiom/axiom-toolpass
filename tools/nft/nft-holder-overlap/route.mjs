@@ -48,7 +48,7 @@ export const tool = {
   description:
     "Computes holder overlap between two OpenSea NFT collections. Returns the number of wallets that hold both, overlap as a percentage of the smaller holder set, the Jaccard similarity index, and the top-25 shared wallets by combined holdings. Useful for cross-marketing analysis, airdrop targeting, and community overlap research.",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["opensea", "nft", "holders", "overlap", "analysis", "airdrop", "community"],
 
   inputs: {
@@ -114,7 +114,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.05",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "NFT holder overlap analysis — parallel walk of two OpenSea collections.",
     },

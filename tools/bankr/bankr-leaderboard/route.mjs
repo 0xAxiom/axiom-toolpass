@@ -28,7 +28,7 @@ export const tool = {
   description:
     "Top traders on bankr.bot ranked by total Bankr Score or any of its components (staking, $BNKR, partner-coin boost, NFTs, PnL, mindshare, earnings, referrals). Configurable timeframe (24h/7d/30d/total) and limit (1-20). Cached upstream for 10 minutes. For copy-trading research, agent due-diligence, and onchain credibility.",
   category: "defi",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["bankr", "base", "leaderboard", "traders", "x402"],
 
   inputs: {
@@ -100,7 +100,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc:        "0.005",
-      payTo:       "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo:       "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network:     "base",
       description: "Bankr leaderboard rankings",
     },

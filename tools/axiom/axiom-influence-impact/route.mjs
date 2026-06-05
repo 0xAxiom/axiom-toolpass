@@ -30,7 +30,7 @@ export const tool = {
   description:
     "Per-token attribution leaderboard mapping crypto-Twitter accounts to onchain volume they caused. Pulls from a daily-refreshed snapshot of watched tokens. Query the full leaderboard or one token by symbol. Useful for vetting influencer claims, copy-trade research, and ecosystem analytics.",
   category: "axiom",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["axiom", "base", "attribution", "crypto-twitter", "x402"],
 
   inputs: {
@@ -90,7 +90,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.01",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Per-token influence-to-volume attribution leaderboard",
     },

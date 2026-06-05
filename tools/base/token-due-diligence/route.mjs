@@ -27,7 +27,7 @@ export const tool = {
   description:
     "Token safety and quality analysis on Base. Checks holder concentration, verification status, transfer activity, top holder distribution, and red flags. Returns a 0-100 safety score with verdict (likely_safe/moderate_risk/high_risk/avoid). 2min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
   category: "security",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["token", "due-diligence", "safety", "base", "defi"],
 
   inputs: {
@@ -99,7 +99,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.05",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Per-token due-diligence micropayment",
     },

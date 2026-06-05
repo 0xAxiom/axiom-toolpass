@@ -30,7 +30,7 @@ export const tool = {
   description:
     "Comprehensive Base wallet profile for agent-to-agent context. Returns ENS name, ETH balance, top-10 ERC-20 token holdings (symbol, name, raw balance), distinct NFT collection count, transaction count, token transfer count, and wallet age (first-seen date on Base). Powered by Blockscout. 5min cache. $0.02 USDC per call; AXIOM Tool Pass holders get free access.",
   category: "base",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["wallet", "profile", "ens", "tokens", "nft", "base", "identity"],
 
   inputs: {
@@ -95,7 +95,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.02",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Per-wallet profile lookup micropayment",
     },

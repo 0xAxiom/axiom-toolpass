@@ -13,7 +13,7 @@ smithery: false
 # Canonical owner — every tool here pays-to-this-wallet if/when monetized.
 owner:
   name: Axiom
-  wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 
 # Lanes (sub-categories). Each maps 1:1 to a tools/<lane>/ directory.
 # A tool exists in EXACTLY ONE lane.

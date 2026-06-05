@@ -27,7 +27,7 @@ export const tool = {
   description:
     "Portfolio analysis and rebalancing suggestions for any wallet on Base. Reads all token holdings, evaluates concentration risk, identifies missing stablecoin/core positions, and suggests rebalancing moves. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
   category: "defi",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["portfolio", "rebalance", "defi", "base", "risk-management"],
 
   inputs: {
@@ -83,7 +83,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.05",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Per-analysis micropayment",
     },

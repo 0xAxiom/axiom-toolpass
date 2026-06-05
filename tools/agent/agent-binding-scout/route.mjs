@@ -39,7 +39,7 @@ export const tool = {
   description:
     "Discovery primitive for ERC-8217 agent-bound NFTs in any OpenSea collection. Given a collection slug, returns the subset of NFTs with an agent binding, each enriched with the inline binding payload (agent_id, binding_contract, agent { chain, token_id, contract_address }, registered_by). Built on OpenSea's `has_agent_binding=true` filter (May 2026). Per-NFT enrichment is serialized to dodge OpenSea's stale-cache bug on parallel fan-out. 60s in-memory cache per (collection, chain, limit).",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["nft", "agent-binding", "erc-8217", "erc-8004", "opensea", "discovery", "x402", "base"],
 
   inputs: {
@@ -120,7 +120,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc:        "0.01",
-      payTo:       "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo:       "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network:     "base",
       description: "Per-call x402 micropayment for OpenSea ERC-8217 binding scan",
     },

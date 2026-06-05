@@ -22,7 +22,7 @@ export const tool = {
   description:
     "Base chain gas oracle with timing recommendations. Returns current gas price, base fee, block utilization, priority fee suggestions (slow/normal/fast), recent-block aggregates, trend, and a best-time-to-transact heuristic. 15s cache. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
   category: "infra",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["gas", "oracle", "base", "timing", "fees"],
 
   inputs:  { type: "object", properties: {}, additionalProperties: false },
@@ -72,7 +72,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc:        "0.01",
-      payTo:       "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo:       "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network:     "base",
       description: "Base gas oracle",
     },

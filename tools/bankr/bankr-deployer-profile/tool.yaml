@@ -6,9 +6,10 @@ price_usdc: "0.25"
 gating: nft-pass
 freshness: cached
 cache_ttl_seconds: 300
-owner_wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 data_sources:
   - "https://api.bankr.bot/discover"
 trust_signals:
   evidence_required: true
 support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
+tool_id: 75

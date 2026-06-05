@@ -23,7 +23,7 @@ export const tool = {
   description:
     "Top xAXIOM (StakedAxiom ERC-4626) holders ranked by share balance. Returns vault summary stats (total shares in circulation, total AXIOM staked, price-per-share) and a ranked leaderboard of up to 50 stakers with address, share balance, and percent of total supply. Sourced live from Blockscout token-holders API + Base RPC ERC-4626 reads. 60s cache. Requires $0.01 USDC per call (x402) or AXIOM Tool Pass.",
   category: "axiom",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["axiom", "base", "staking", "xaxiom", "leaderboard", "erc4626"],
 
   inputs: {
@@ -88,7 +88,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.01",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "xAXIOM stakers leaderboard — top holders by share balance",
     },

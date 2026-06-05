@@ -47,7 +47,7 @@ export const tool = {
   description:
     "OpenSea rarity rank for a specific NFT token, with each trait annotated by collection-wide frequency and the current best ask. Useful for deciding whether a listing price is justified by rarity.",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["opensea", "nft", "rarity", "traits", "ethereum", "base"],
 
   inputs: {
@@ -90,7 +90,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.03",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Rarity rank + trait frequency for a single OpenSea NFT.",
     },

@@ -30,7 +30,7 @@ export const tool = {
   description:
     "Daily snapshot of which crypto/AI narratives are gaining velocity: phase (Emerging/Rising/Peak/Fading), position call (FRONT-RUN/RIDE/FADE/WATCH/IGNORE), velocity drivers, mindshare, thesis + bear case, plus transitions (new/promoted/demoted/dead) and reflexivity notes. Filterable by narrative slug, phase, or position. Refreshed daily by an autonomous cron.",
   category: "axiom",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["axiom", "base", "narratives", "market-signal", "x402"],
 
   inputs: {
@@ -94,7 +94,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.01",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Daily narrative-pulse snapshot — $0.01 USDC per call",
     },

@@ -32,7 +32,7 @@ export const tool = {
   description:
     "Normie persona lookup. Given a Normies NFT tokenId (0-9999), returns persona name, type (Human/Cat/Alien/Agent), and visual traits. Free tier returns identity basics. Premium tier ($0.002 USDC or AXIOM Tool Pass) adds the full agent persona: backstory, greeting, personality traits, communication style, and quirks. Data sourced from api.normies.art with a 5-minute upstream cache.",
   category: "identity",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["normies", "nft", "identity", "persona", "erc-8004", "agent", "x402", "base"],
 
   inputs: {
@@ -76,7 +76,7 @@ export const tool = {
   pricing: {
     free: { description: "Identity basics (name, type, traits)" },
     pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
-    x402: { usdc: "0.002", payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5", network: "base", description: "Premium tier — full agent persona" },
+    x402: { usdc: "0.002", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", network: "base", description: "Premium tier — full agent persona" },
   },
   // `tiered` = always returns 200, response shape depends on resolved tier.
   access: { mode: "tiered" },

@@ -58,7 +58,7 @@ export const tool = {
   description:
     "Trait-filtered floor price for an OpenSea collection. The collection floor is the cheapest *anything* listed — useless when traits are rarity-priced. This tool walks best-listings filtered by a Trait:Value combination and returns the trait-specific floor plus premium vs collection floor.",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["opensea", "nft", "floor", "trait", "rarity", "pricing"],
 
   inputs: {
@@ -113,7 +113,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.03",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Trait-filtered floor lookup for an OpenSea collection.",
     },

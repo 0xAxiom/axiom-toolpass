@@ -24,7 +24,7 @@ export const tool = {
   description:
     "Live $AXIOM burn stats on Base — total burned, percent of supply, recent burn events. 30 s cache. Free tier returns aggregates; AXIOM Tool Pass holders (SIWE) or x402 micropayments unlock the recentBurns array (last 20 burn txs from Blockscout).",
   category: "axiom",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["axiom", "base", "burn", "token-stats", "free"],
 
   inputs:  { type: "object", properties: {}, additionalProperties: false },
@@ -68,7 +68,7 @@ export const tool = {
   pricing: {
     free: { description: "Aggregate burn stats" },
     pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
-    x402: { usdc: "0.005", payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5", network: "base", description: "Premium tier — recent burns" },
+    x402: { usdc: "0.005", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", network: "base", description: "Premium tier — recent burns" },
   },
   // `tiered` = always returns 200, response shape depends on resolved tier.
   access: { mode: "tiered" },

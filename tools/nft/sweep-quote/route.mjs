@@ -60,7 +60,7 @@ export const tool = {
   description:
     "Quote a real NFT sweep cost on OpenSea. Walks up the best-listing curve for a collection, deduplicates by token ID, and returns how many NFTs fit a given ETH budget — with average, floor, ceiling, slippage, budget utilization, and the token IDs that would be acquired.",
   category: "nft",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["opensea", "nft", "sweep", "floor", "trading", "base"],
 
   inputs: {
@@ -104,7 +104,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.03",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "NFT sweep quote — one full walk of OpenSea best-listings for a collection.",
     },

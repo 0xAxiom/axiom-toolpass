@@ -59,7 +59,7 @@ export const tool = {
   description:
     "Returns all Bankr tokens deployed by a wallet address, with summary stats: total launches, total market cap, win rate (tokens that crossed $100K mcap), average mcap, and 24h volume. Useful for vetting a deployer before entering a new launch.",
   category: "bankr",
-  owner: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["bankr", "deployer", "token", "risk", "base"],
 
   inputs: {
@@ -120,7 +120,7 @@ export const tool = {
   pricing: {
     x402: {
       usdc: "0.25",
-      payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+      payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
       network: "base",
       description: "Bankr deployer risk profile — all launches, win rate, and mcap stats in one call.",
     },
