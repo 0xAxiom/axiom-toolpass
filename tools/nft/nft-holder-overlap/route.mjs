@@ -64,7 +64,7 @@ export const tool = {
       },
       maxPages: {
         type: "integer",
-        description: "Max OpenSea listing pages to walk per collection (default 10, max 30). Higher = more accurate but slower.",
+        description: "Max Blockscout holder pages to walk per collection (default 10, max 30). Higher = more complete holder set but slower.",
         default: 10,
       },
     },

@@ -54,7 +54,18 @@ async function fetchPage(slug, cursor) {
   );
   url.searchParams.set("limit", "50");
   if (cursor) url.searchParams.set("next", cursor);
-  const res = await fetch(url, { headers: osHeaders() });
+  let res;
+  try {
+    res = await fetch(url, { headers: osHeaders(), signal: AbortSignal.timeout(20_000) });
+  } catch (e) {
+    if (e.name === "TimeoutError" || e.name === "AbortError") {
+      const err = new Error(`OpenSea request timed out for collection "${slug}"`);
+      err.httpStatus = 504;
+      err.code = "upstream_timeout";
+      throw err;
+    }
+    throw e;
+  }
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     const err = new Error(`OpenSea ${res.status}: ${body.slice(0, 200)}`);
