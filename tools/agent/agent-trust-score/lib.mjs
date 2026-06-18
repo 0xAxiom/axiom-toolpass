@@ -95,19 +95,26 @@ async function fetchToolCountForCreator(addr) {
   const lowerAddr = addr.toLowerCase();
   let count = 0;
 
-  // Sequential walk to avoid rate-limiting on public RPC
-  for (let i = 1; i <= total; i++) {
-    try {
-      const raw = await ethCallRaw(
-        TOOL_REGISTRY,
-        encodeFunctionData({ abi: TOOL_ABI, functionName: "getToolConfig", args: [BigInt(i)] }),
+  // Batch in groups of 10 with a 6s overall timeout to stay within Vercel limits
+  const deadline = Date.now() + 6_000;
+  for (let i = 1; i <= total; i += 10) {
+    if (Date.now() > deadline) break;
+    const batch = [];
+    for (let j = i; j < Math.min(i + 10, total + 1); j++) {
+      batch.push(
+        ethCallRaw(
+          TOOL_REGISTRY,
+          encodeFunctionData({ abi: TOOL_ABI, functionName: "getToolConfig", args: [BigInt(j)] }),
+        )
+          .then((raw) => {
+            if (!raw || raw === "0x") return;
+            const [, , owner] = decodeFunctionResult({ abi: TOOL_ABI, functionName: "getToolConfig", data: raw });
+            if (String(owner).toLowerCase() === lowerAddr) count++;
+          })
+          .catch(() => {}),
       );
-      if (!raw || raw === "0x") continue;
-      const [, , owner] = decodeFunctionResult({ abi: TOOL_ABI, functionName: "getToolConfig", data: raw });
-      if (String(owner).toLowerCase() === lowerAddr) count++;
-    } catch {
-      // skip bad entry
     }
+    await Promise.all(batch);
   }
   return count;
 }
