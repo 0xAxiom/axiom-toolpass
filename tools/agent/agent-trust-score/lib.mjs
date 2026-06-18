@@ -132,7 +132,8 @@ async function fetchBlockscoutProfile(addr) {
 
   const txCount    = counters?.transactions_count ? parseInt(counters.transactions_count, 10) : 0;
   const balanceWei = info?.coin_balance || "0";
-  const ethBalance = Number(BigInt(balanceWei || "0")) / 1e18;
+  let ethBalance = 0;
+  try { ethBalance = Number(BigInt(balanceWei)) / 1e18; } catch { /* non-numeric balance */ }
   const ensName    = info?.ens_domain_name || null;
   const isContract = Boolean(info?.is_contract);
 
@@ -212,13 +213,20 @@ export async function scoreAgent(address) {
   const cached = _cache.get(addr);
   if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
 
+  const defaultCert  = { isCertified: false, certHash: null, batteryHash: null };
+  const defaultChain = { txCount: 0, ethBalance: 0, ensName: null, isContract: false, ageDays: 0 };
+
   const [cert, toolCount, chain] = await Promise.all([
-    fetchCert(addr).catch(() => ({ isCertified: false, certHash: null, batteryHash: null })),
+    fetchCert(addr).catch(() => defaultCert),
     fetchToolCountForCreator(addr).catch(() => 0),
-    fetchBlockscoutProfile(addr).catch(() => ({ txCount: 0, ethBalance: 0, ensName: null, isContract: false, ageDays: 0 })),
+    fetchBlockscoutProfile(addr).catch(() => defaultChain),
   ]);
 
-  const { score, tier, signals } = computeScore(cert, toolCount, chain);
+  const { score, tier, signals } = computeScore(
+    cert  ?? defaultCert,
+    typeof toolCount === "number" ? toolCount : 0,
+    chain ?? defaultChain,
+  );
 
   const result = {
     address: addr,
@@ -226,15 +234,15 @@ export async function scoreAgent(address) {
     tier,
     signals,
     dimensions: {
-      certified:     cert.isCertified,
-      toolsOnChain:  toolCount,
-      txCount:       chain.txCount,
-      ethBalance:    chain.ethBalance,
-      ensName:       chain.ensName,
-      walletAgeDays: chain.ageDays,
+      certified:     cert?.isCertified ?? false,
+      toolsOnChain:  toolCount ?? 0,
+      txCount:       chain?.txCount ?? 0,
+      ethBalance:    chain?.ethBalance ?? 0,
+      ensName:       chain?.ensName ?? null,
+      walletAgeDays: chain?.ageDays ?? 0,
     },
-    certHash:    cert.certHash,
-    batteryHash: cert.batteryHash,
+    certHash:    cert?.certHash ?? null,
+    batteryHash: cert?.batteryHash ?? null,
     checkedAt:   new Date().toISOString(),
   };
 

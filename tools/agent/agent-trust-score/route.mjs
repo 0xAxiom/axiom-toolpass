@@ -120,5 +120,17 @@ export const tool = {
 };
 
 export async function handler({ input }) {
-  return scoreAgent(input.address);
+  try {
+    return await scoreAgent(input.address);
+  } catch (err) {
+    // Never 500 — return a degraded "unknown" result rather than charging for an error
+    console.error(JSON.stringify({ level: "error", at: "agent-trust-score.handler", err: err?.message }));
+    const addr = input.address?.toLowerCase() ?? "0x";
+    return {
+      address: addr, score: 0, tier: "unknown",
+      signals: ["scoring failed — all sources returned errors"],
+      dimensions: { certified: false, toolsOnChain: 0, txCount: 0, ethBalance: 0, ensName: null, walletAgeDays: 0 },
+      certHash: null, batteryHash: null, checkedAt: new Date().toISOString(),
+    };
+  }
 }
