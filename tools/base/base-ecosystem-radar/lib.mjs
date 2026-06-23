@@ -65,7 +65,8 @@ async function getNewContracts(limit = 10) {
  * Top tokens by holder count — signals what's gaining organic traction.
  */
 async function getTrendingTokens(limit = 15) {
-  const data = await fetchJSON(`${BLOCKSCOUT}/tokens?sort=holder_count&order=desc&type=ERC-20`);
+  // Default sort is by holder count desc — adding sort= param breaks the endpoint
+  const data = await fetchJSON(`${BLOCKSCOUT}/tokens?type=ERC-20`);
   if (!data?.items) return [];
   return data.items.slice(0, limit).map(t => ({
     address: t.address_hash || t.address || null,
