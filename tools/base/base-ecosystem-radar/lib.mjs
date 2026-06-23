@@ -46,17 +46,18 @@ async function getNetworkStats() {
  * Recently verified smart contracts — proxy for new deployments worth watching.
  */
 async function getNewContracts(limit = 10) {
-  const data = await fetchJSON(`${BLOCKSCOUT}/smart-contracts?filter=is_verified&sort=inserted_at&order=desc`);
+  // Blockscout v2: unfiltered returns verified contracts by default (sorted newest first)
+  const data = await fetchJSON(`${BLOCKSCOUT}/smart-contracts`);
   if (!data?.items) return [];
   return data.items.slice(0, limit).map(c => ({
     address: c.address?.hash || null,
-    name: c.name || null,
+    name: c.address?.name || null,
     compilerVersion: c.compiler_version || null,
     optimizationEnabled: c.optimization_enabled ?? null,
-    txCount: c.tx_count != null ? parseInt(c.tx_count, 10) : null,
-    verifiedAt: c.inserted_at || c.verified_at || null,
-    isProxy: c.is_proxy ?? false,
-    implementationAddress: c.implementation_address || null,
+    txCount: c.transactions_count != null ? parseInt(c.transactions_count, 10) : null,
+    verifiedAt: c.verified_at || null,
+    isProxy: c.address?.proxy_type ? true : false,
+    implementationAddress: c.address?.implementations?.[0]?.address || null,
   }));
 }
 
@@ -67,11 +68,11 @@ async function getTrendingTokens(limit = 15) {
   const data = await fetchJSON(`${BLOCKSCOUT}/tokens?sort=holder_count&order=desc&type=ERC-20`);
   if (!data?.items) return [];
   return data.items.slice(0, limit).map(t => ({
-    address: t.address || null,
+    address: t.address_hash || t.address || null,
     name: t.name || null,
     symbol: t.symbol || null,
-    holderCount: t.holders != null ? parseInt(t.holders, 10) : null,
-    transferCount: t.transfers != null ? parseInt(t.transfers, 10) : null,
+    holderCount: t.holders_count != null ? parseInt(t.holders_count, 10) : null,
+    transferCount: t.transfers_count != null ? parseInt(t.transfers_count, 10) : null,
     priceUsd: t.exchange_rate ? parseFloat(t.exchange_rate) : null,
     volume24hUsd: t.volume_24h ? parseFloat(t.volume_24h) : null,
     circulatingMarketCapUsd: t.circulating_market_cap ? parseFloat(t.circulating_market_cap) : null,
