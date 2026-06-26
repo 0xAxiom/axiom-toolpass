@@ -143,7 +143,7 @@ export const tool = {
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
   allowedMethods: ["GET", "POST"],
-  onChain: { toolId: 14 },
+  onChain: { toolId: 109 },
   endpoint: ENDPOINT,
 };
 
@@ -151,3 +151,4 @@ export async function handler({ input }) {
   const { collection, chain, limit } = input;
   return await scanCollection({ collection, chain, limit });
 }
+

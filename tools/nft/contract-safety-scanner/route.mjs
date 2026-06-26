@@ -108,7 +108,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 21 },
+  onChain: { toolId: 115 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
@@ -117,3 +117,4 @@ export const tool = {
 export async function handler({ input }) {
   return scanContract(input.address);
 }
+

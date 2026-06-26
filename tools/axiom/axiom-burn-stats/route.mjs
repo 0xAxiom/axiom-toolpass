@@ -87,7 +87,7 @@ export const tool = {
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
   allowedMethods: ["GET", "POST"],
-  onChain: { toolId: 9 },
+  onChain: { toolId: 105 },
 
   endpoint: ENDPOINT,
 };
@@ -108,3 +108,4 @@ export async function handler({ tier }) {
   const recentBurns = await getRecentBurns();
   return { ...base, recentBurns, _tier: tier };
 }
+

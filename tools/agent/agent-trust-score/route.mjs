@@ -113,7 +113,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 64 },
+  onChain: { toolId: 132 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: "https://www.clawbots.org/api/tools/agent-trust-score",
@@ -134,3 +134,4 @@ export async function handler({ input }) {
     };
   }
 }
+

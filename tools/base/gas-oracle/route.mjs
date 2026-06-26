@@ -94,7 +94,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 22 },
+  onChain: { toolId: 116 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
@@ -103,3 +103,4 @@ export const tool = {
 export async function handler() {
   return await getGasOracle();
 }
+

@@ -121,7 +121,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 60 },
+  onChain: { toolId: 128 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
@@ -133,3 +133,4 @@ export async function handler({ input }) {
     lookbackBlocks: input.lookbackBlocks ?? 5000,
   });
 }
+

@@ -110,7 +110,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   // Surface B = NOT on the broad x402 market / Bazaar. NFT-Tool-Pass-gated.
   surfaces: { rest: true, market: false, mcp: true },
-  onChain: { toolId: 56 },
+  onChain: { toolId: 124 },
   enabled: true,
   allowedMethods: ["GET", "POST"],
   endpoint: ENDPOINT,

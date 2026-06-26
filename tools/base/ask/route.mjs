@@ -87,7 +87,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 20 },
+  onChain: { toolId: 114 },
   allowedMethods: ["POST"],
 
   endpoint: ENDPOINT,
@@ -135,3 +135,4 @@ export async function handler({ input, tier }) {
     timestamp: new Date().toISOString(),
   };
 }
+

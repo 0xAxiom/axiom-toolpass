@@ -111,7 +111,7 @@ export const tool = {
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
   allowedMethods: ["GET", "POST"],
-  onChain: { toolId: 11 },
+  onChain: { toolId: 107 },
   endpoint: ENDPOINT,
 };
 
@@ -145,3 +145,4 @@ export async function handler({ input }) {
 
   return snap;
 }
+

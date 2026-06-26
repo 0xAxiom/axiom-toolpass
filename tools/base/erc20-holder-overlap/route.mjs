@@ -124,7 +124,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: false, mcp: true },
   enabled: true,
-  onChain: { toolId: 63 },
+  onChain: { toolId: 131 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
@@ -133,3 +133,4 @@ export const tool = {
 export async function handler({ input }) {
   return computeErc20Overlap(input);
 }
+

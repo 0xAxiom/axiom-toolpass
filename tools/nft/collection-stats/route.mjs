@@ -144,7 +144,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 18 },
+  onChain: { toolId: 112 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
@@ -155,3 +155,4 @@ export async function handler({ input }) {
   const results = await Promise.all(slugs.map(fetchStats));
   return results.length === 1 ? results[0] : results;
 }
+

@@ -122,7 +122,7 @@ export const tool = {
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
   allowedMethods: ["GET", "POST"],
-  onChain: { toolId: 12 },
+  onChain: { toolId: 108 },
 
   endpoint: ENDPOINT,
 };
@@ -138,3 +138,4 @@ export async function handler({ input }) {
     source: "https://bankr.bot/leaderboard",
   };
 }
+

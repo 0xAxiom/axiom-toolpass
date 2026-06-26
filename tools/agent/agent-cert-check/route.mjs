@@ -78,7 +78,7 @@ export const tool = {
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
-  onChain: { toolId: 40 },
+  onChain: { toolId: 122 },
   allowedMethods: ["GET", "POST"],
 
   endpoint: ENDPOINT,
@@ -87,3 +87,4 @@ export const tool = {
 export async function handler({ input }) {
   return checkCert(input.address);
 }
+

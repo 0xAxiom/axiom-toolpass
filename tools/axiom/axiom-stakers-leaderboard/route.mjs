@@ -111,7 +111,7 @@ export const tool = {
   surfaces: { rest: true, market: true, mcp: true },
   enabled: true,
   allowedMethods: ["GET", "POST"],
-  onChain: { toolId: 17 },
+  onChain: { toolId: 111 },
 
   endpoint: ENDPOINT,
 };
@@ -119,3 +119,4 @@ export const tool = {
 export async function handler({ input }) {
   return await fetchLeaderboard(input.limit);
 }
+
