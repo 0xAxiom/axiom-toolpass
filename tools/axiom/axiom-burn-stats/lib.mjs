@@ -13,7 +13,12 @@ const DEAD    = "0x000000000000000000000000000000000000dEaD";
 const SUPPLY  = 100_000_000_000n;
 const D       = 10n ** 18n;
 
-const BASE_RPC      = process.env.BASE_RPC_URL || "https://mainnet.base.org";
+const BASE_RPCS     = [
+  process.env.BASE_RPC_URL,
+  "https://mainnet.base.org",
+  "https://base.publicnode.com",
+  "https://base.llamarpc.com",
+].filter(Boolean);
 const BALANCE_OF    = "0x70a08231";
 
 const BLOCKSCOUT     = "https://base.blockscout.com/api";
@@ -28,16 +33,35 @@ function fmt(rawBigInt) {
 }
 
 async function rpcCall(to, data) {
-  const r = await fetch(BASE_RPC, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0", id: 1, method: "eth_call",
-      params: [{ to, data }, "latest"],
-    }),
+  const body = JSON.stringify({
+    jsonrpc: "2.0", id: 1, method: "eth_call",
+    params: [{ to, data }, "latest"],
   });
-  const j = await r.json();
-  return j.result ? BigInt(j.result) : 0n;
+
+  const failures = [];
+  for (const rpc of BASE_RPCS) {
+    try {
+      const r = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!r.ok) {
+        failures.push(`${rpc}: http ${r.status}`);
+        continue;
+      }
+      const j = await r.json();
+      if (typeof j.result === "string" && j.result.startsWith("0x")) {
+        return BigInt(j.result);
+      }
+      failures.push(`${rpc}: missing result`);
+    } catch (err) {
+      failures.push(`${rpc}: ${err?.message ?? String(err)}`);
+    }
+  }
+
+  throw new Error(`Base RPC balanceOf failed (${failures.join("; ")})`);
 }
 
 export async function getBurnStats() {
