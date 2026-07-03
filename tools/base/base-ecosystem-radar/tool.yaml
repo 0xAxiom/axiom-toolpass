@@ -1,0 +1,17 @@
+slug: base-ecosystem-radar
+name: Base Ecosystem Radar
+lane: base
+deployable: true
+price_usdc: "0.03"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 300
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://base.blockscout.com/api/v2/stats"
+  - "https://base.blockscout.com/api/v2/smart-contracts"
+  - "https://base.blockscout.com/api/v2/tokens?type=ERC-20"
+  - "https://base.blockscout.com/api/v2/stats/charts/transactions"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
