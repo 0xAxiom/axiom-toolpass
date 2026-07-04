@@ -1,0 +1,18 @@
+slug: agent-directory
+name: Agent Directory
+lane: agent
+deployable: true
+price_usdc: "0.02"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 300
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "eip155:8453:0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1"
+  - "eip155:8453:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+  - "https://mainnet.base.org"
+  - "https://base.publicnode.com"
+  - "https://base.llamarpc.com"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"

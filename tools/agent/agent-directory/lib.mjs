@@ -1,0 +1,187 @@
+/**
+ * agent-directory — pure library.
+ *
+ * Reads Base ERC-8257 ToolRegistry configs and returns a paginated directory of
+ * registered agent-callable tools, with optional manifest enrichment for the
+ * returned page. The current ERC-8004 anchor for Axiom is included as a
+ * separate knownAgent entry so callers can bridge tool registry state back to
+ * the agent identity that exposes it.
+ */
+
+import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
+
+const BASE_RPC_URLS = [
+  process.env.BASE_RPC_URL,
+  "https://mainnet.base.org",
+  "https://base.publicnode.com",
+  "https://base.llamarpc.com",
+].filter(Boolean);
+
+const TOOL_REGISTRY = "0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1";
+const AGENT_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
+const AXIOM_CREATOR = "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
+const CLAWBOTS_ORIGIN = "https://www.clawbots.org";
+
+const ABI = parseAbi([
+  "function toolCount() view returns (uint256)",
+  "function getToolConfig(uint256 toolId) view returns ((address creator, string metadataURI, bytes32 manifestHash, address accessPredicate))",
+]);
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+async function rpcCall(functionName, args = []) {
+  const data = encodeFunctionData({ abi: ABI, functionName, args });
+  let lastError = null;
+
+  for (const rpcUrl of BASE_RPC_URLS) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "eth_call",
+          params: [{ to: TOOL_REGISTRY, data }, "latest"],
+        }),
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!res.ok) throw new Error(`rpc http ${res.status}`);
+      const json = await res.json();
+      if (json.error) throw new Error(json.error.message || "rpc error");
+      if (!json.result || json.result === "0x") throw new Error("empty rpc result");
+      return decodeFunctionResult({ abi: ABI, functionName, data: json.result });
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  const e = new Error(`Base RPC call failed: ${lastError?.message || "unknown"}`);
+  e.httpStatus = 502;
+  e.code = "rpc_failed";
+  throw e;
+}
+
+async function getToolConfig(toolId) {
+  try {
+    const config = await rpcCall("getToolConfig", [BigInt(toolId)]);
+    if (!config || String(config.creator).toLowerCase() === ZERO_ADDRESS) return null;
+    return {
+      toolId,
+      creator: String(config.creator).toLowerCase(),
+      metadataURI: config.metadataURI,
+      manifestHash: config.manifestHash,
+      accessPredicate: String(config.accessPredicate).toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function scanRegisteredTools() {
+  const total = Number(await rpcCall("toolCount"));
+  const out = [];
+  const concurrency = 12;
+
+  for (let start = 1; start <= total; start += concurrency) {
+    const ids = [];
+    for (let id = start; id < Math.min(start + concurrency, total + 1); id++) ids.push(id);
+    const batch = await Promise.all(ids.map(getToolConfig));
+    out.push(...batch.filter(Boolean));
+  }
+
+  return { totalRegistrySlots: total, tools: out };
+}
+
+function inferSlug(metadataURI) {
+  const m = String(metadataURI || "").match(/\/ai-tool\/([^/?#]+)\.json(?:[?#].*)?$/);
+  return m ? m[1] : null;
+}
+
+function inferOrigin(metadataURI) {
+  try {
+    return new URL(metadataURI).origin;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchManifest(tool) {
+  if (!tool.metadataURI || !/^https?:\/\//i.test(tool.metadataURI)) return null;
+  try {
+    const res = await fetch(tool.metadataURI, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (!res.ok) return null;
+    const manifest = await res.json();
+    return {
+      name: manifest.name || manifest.displayName || null,
+      description: manifest.description || null,
+      version: manifest.version || null,
+      endpoint: manifest.endpoint || manifest.url || null,
+      inputSchema: manifest.inputSchema || manifest.inputs || null,
+      price: manifest.price || manifest.pricing || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function listAgentDirectory(input = {}) {
+  const owner = input.owner ? input.owner.toLowerCase() : null;
+  const origin = input.origin || null;
+  const limit = input.limit ?? 25;
+  const offset = input.offset ?? 0;
+  const includeManifest = Boolean(input.includeManifest);
+
+  const scanned = await scanRegisteredTools();
+  const decorated = scanned.tools.map((tool) => ({
+    ...tool,
+    slug: inferSlug(tool.metadataURI),
+    origin: inferOrigin(tool.metadataURI),
+    isClawbotsTool: inferOrigin(tool.metadataURI) === CLAWBOTS_ORIGIN,
+  }));
+
+  let filtered = decorated;
+  if (owner) filtered = filtered.filter((tool) => tool.creator === owner);
+  if (origin) filtered = filtered.filter((tool) => tool.origin === origin);
+
+  filtered.sort((a, b) => a.toolId - b.toolId);
+  const page = filtered.slice(offset, offset + limit);
+
+  const tools = includeManifest
+    ? await Promise.all(page.map(async (tool) => ({ ...tool, manifest: await fetchManifest(tool) })))
+    : page;
+
+  return {
+    chain: "base",
+    registry: TOOL_REGISTRY,
+    registryStandard: "ERC-8257",
+    fetchedAt: new Date().toISOString(),
+    totalRegistrySlots: scanned.totalRegistrySlots,
+    totalRegistered: decorated.length,
+    totalMatched: filtered.length,
+    limit,
+    offset,
+    nextOffset: offset + tools.length < filtered.length ? offset + tools.length : null,
+    filters: { owner, origin, includeManifest },
+    knownAgents: [
+      {
+        name: "Axiom",
+        standard: "ERC-8004",
+        chain: "base",
+        agentId: 1183,
+        registry: AGENT_REGISTRY,
+        metadataURI: `${CLAWBOTS_ORIGIN}/.well-known/agent-registration.json`,
+        creator: AXIOM_CREATOR,
+      },
+    ],
+    tools,
+    evidence: {
+      rpcUrlsTried: BASE_RPC_URLS.map((url) => new URL(url).origin),
+      toolRegistryCall: "toolCount() + getToolConfig(uint256)",
+      manifestEnrichment: includeManifest ? "attempted for returned page only" : "disabled",
+    },
+  };
+}
