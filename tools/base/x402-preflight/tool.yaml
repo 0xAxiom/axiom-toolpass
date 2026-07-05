@@ -1,0 +1,17 @@
+slug: x402-preflight
+name: "x402 Preflight"
+lane: base
+pricing:
+  mode: paid
+  usdc: "0.02"
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 120000
+freshness: live
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "caller-provided public HTTPS endpoint"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
