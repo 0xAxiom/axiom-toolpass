@@ -1,0 +1,16 @@
+slug: erc20-approval-audit
+name: ERC-20 Approval Audit
+lane: base
+deployable: true
+price_usdc: "0.03"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 180
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://mainnet.base.org"
+  - "https://base.publicnode.com"
+  - "https://base.llamarpc.com"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
