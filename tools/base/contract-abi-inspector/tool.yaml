@@ -1,0 +1,15 @@
+slug: contract-abi-inspector
+name: Contract ABI Inspector
+lane: base
+deployable: true
+price_usdc: "0.02"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 300
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://base.blockscout.com/api/v2/smart-contracts/{address}"
+  - "https://base.blockscout.com/address/{address}?tab=contract"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
