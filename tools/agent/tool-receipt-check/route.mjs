@@ -28,10 +28,10 @@ const inputsZod = z.object({
     (v) => (v == null || v === "" ? 8_000 : typeof v === "string" ? Number(v) : v),
     z.number().int().min(2_000).max(12_000).default(8_000),
   ),
-}).refine((v) => Boolean(v.slug || v.manifestUrl), {
+}).strict().refine((v) => Boolean(v.slug || v.manifestUrl), {
   message: "provide either slug or manifestUrl",
   path: ["slug"],
-}).strict();
+});
 
 const outputsZod = z.object({
   slug: z.string().nullable(),
