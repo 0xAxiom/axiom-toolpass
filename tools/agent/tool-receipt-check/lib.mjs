@@ -1,0 +1,293 @@
+/**
+ * tool-receipt-check — pure library.
+ *
+ * Verifies a tool's consumer-facing receipt path before another agent trusts or
+ * pays it: live ERC-8257 manifest, SDK validation/hash, on-chain ToolRegistry
+ * config, optional access predicate collection, and unauthenticated endpoint
+ * payment/status probe.
+ */
+
+import { computeManifestHash, validateManifest } from "@opensea/tool-sdk";
+import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
+
+const BASE_RPC_URLS = [
+  process.env.BASE_RPC_URL,
+  "https://mainnet.base.org",
+  "https://base.publicnode.com",
+  "https://base.llamarpc.com",
+].filter(Boolean);
+
+const TOOL_REGISTRY = "0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1";
+const TOOL_PASS_COLLECTION = "0xfc9ce3990f85fa1a3a0ee51a710642396a6cad82";
+const CLAWBOTS_ORIGIN = "https://www.clawbots.org";
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+const REGISTRY_ABI = parseAbi([
+  "function getToolConfig(uint256 toolId) view returns ((address creator, string metadataURI, bytes32 manifestHash, address accessPredicate))",
+]);
+
+const PREDICATE_ABI = parseAbi([
+  "function getCollections(uint256 toolId) view returns (address[])",
+]);
+
+function error(message, code, httpStatus = 400) {
+  const e = new Error(message);
+  e.code = code;
+  e.httpStatus = httpStatus;
+  return e;
+}
+
+function normalizeAddress(value) {
+  return typeof value === "string" ? value.toLowerCase() : null;
+}
+
+function inferSlugFromManifestUrl(url) {
+  const m = String(url || "").match(/\/\.well-known\/ai-tool\/([^/?#]+)\.json(?:[?#].*)?$/);
+  return m ? m[1] : null;
+}
+
+function manifestUrlForInput(input) {
+  if (input.manifestUrl) {
+    const url = new URL(input.manifestUrl);
+    if (url.protocol !== "https:") throw error("manifestUrl must use https://", "https_required");
+    return url.toString();
+  }
+  if (!input.slug) throw error("provide either slug or manifestUrl", "missing_locator");
+  return `${CLAWBOTS_ORIGIN}/.well-known/ai-tool/${input.slug}.json`;
+}
+
+async function rpcCall({ abi, to, functionName, args = [], timeoutMs = 8_000 }) {
+  const data = encodeFunctionData({ abi, functionName, args });
+  let lastError = null;
+
+  for (const rpcUrl of BASE_RPC_URLS) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "eth_call",
+          params: [{ to, data }, "latest"],
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) throw new Error(`rpc http ${res.status}`);
+      const json = await res.json();
+      if (json.error) throw new Error(json.error.message || "rpc error");
+      if (!json.result || json.result === "0x") throw new Error("empty rpc result");
+      return decodeFunctionResult({ abi, functionName, data: json.result });
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw error(`Base RPC call failed: ${lastError?.message || "unknown"}`, "rpc_failed", 502);
+}
+
+async function fetchJson(url, timeoutMs) {
+  const started = Date.now();
+  const res = await fetch(url, {
+    headers: { accept: "application/json" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch {}
+  return {
+    status: res.status,
+    ok: res.ok,
+    contentType: res.headers.get("content-type"),
+    bytes: text.length,
+    latencyMs: Date.now() - started,
+    json,
+  };
+}
+
+async function fetchManifest(url, timeoutMs) {
+  const fetched = await fetchJson(url, timeoutMs);
+  if (!fetched.ok || !fetched.json) {
+    throw error(`manifest fetch failed: status ${fetched.status}`, "manifest_fetch_failed", fetched.status >= 500 ? 502 : 400);
+  }
+  return fetched;
+}
+
+function normalizeValidation(result) {
+  if (result?.success) return { ok: true, data: result.data, issues: [] };
+  if (result?.data && !result?.error) return { ok: true, data: result.data, issues: [] };
+  const issues = result?.error?.issues || result?.issues || [];
+  return { ok: false, data: result?.data || null, issues: issues.map((i) => i.message || String(i)) };
+}
+
+async function getToolConfig(toolId) {
+  const cfg = await rpcCall({ abi: REGISTRY_ABI, to: TOOL_REGISTRY, functionName: "getToolConfig", args: [BigInt(toolId)] });
+  if (!cfg || normalizeAddress(cfg.creator) === ZERO_ADDRESS) return null;
+  return {
+    toolId,
+    creator: normalizeAddress(cfg.creator),
+    metadataURI: cfg.metadataURI,
+    manifestHash: cfg.manifestHash,
+    accessPredicate: normalizeAddress(cfg.accessPredicate),
+  };
+}
+
+async function getCollections(accessPredicate, toolId) {
+  if (!accessPredicate || accessPredicate === ZERO_ADDRESS) return [];
+  try {
+    const collections = await rpcCall({ abi: PREDICATE_ABI, to: accessPredicate, functionName: "getCollections", args: [BigInt(toolId)], timeoutMs: 6_000 });
+    return Array.isArray(collections) ? collections.map((a) => String(a).toLowerCase()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function extractToolId(input, manifest) {
+  const candidates = [
+    input.toolId,
+    manifest?.onChain?.toolId,
+    manifest?.onchain?.toolId,
+    manifest?.toolId,
+  ];
+  for (const c of candidates) {
+    const n = Number(c);
+    if (Number.isInteger(n) && n > 0) return n;
+  }
+  return null;
+}
+
+function parseJsonSafe(text) {
+  if (!text) return null;
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+function extractRequirements(status, headers, json) {
+  const headerPayload = headers.get("x-payment-required") || headers.get("x-402-payment-required");
+  const headerJson = parseJsonSafe(headerPayload);
+  const candidates = [
+    json?.paymentRequirements,
+    json?.accepts,
+    json?.requirements,
+    json?.x402?.paymentRequirements,
+    headerJson?.paymentRequirements,
+    headerJson?.accepts,
+    headerJson,
+  ];
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) return candidate;
+    if (candidate && typeof candidate === "object" && Array.isArray(candidate.accepts)) return candidate.accepts;
+  }
+  return status === 402 ? [] : null;
+}
+
+async function probeEndpoint(endpoint, timeoutMs) {
+  if (!endpoint || !/^https:\/\//i.test(endpoint)) {
+    return { attempted: false, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: null, error: "missing_https_endpoint" };
+  }
+  const started = Date.now();
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: "{}",
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const text = await res.text();
+    const json = parseJsonSafe(text);
+    const requirements = extractRequirements(res.status, res.headers, json) || [];
+    return {
+      attempted: true,
+      status: res.status,
+      paymentRequired: res.status === 402 || requirements.length > 0,
+      requirementCount: requirements.length,
+      networks: [...new Set(requirements.map((r) => r?.network).filter(Boolean))],
+      payTo: [...new Set(requirements.map((r) => String(r?.payTo || "").toLowerCase()).filter(Boolean))],
+      latencyMs: Date.now() - started,
+      error: null,
+    };
+  } catch (err) {
+    return { attempted: true, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: Date.now() - started, error: err.name === "AbortError" ? "timeout" : err.message };
+  }
+}
+
+export async function checkToolReceipt(input = {}) {
+  const timeoutMs = input.timeoutMs ?? 8_000;
+  const manifestUrl = manifestUrlForInput(input);
+  const slug = input.slug || inferSlugFromManifestUrl(manifestUrl);
+  const manifestFetch = await fetchManifest(manifestUrl, timeoutMs);
+  const manifest = manifestFetch.json;
+  const validation = normalizeValidation(validateManifest(manifest));
+  const manifestHash = validation.ok ? computeManifestHash(validation.data) : null;
+  const endpoint = manifest.endpoint || manifest.url || null;
+  const toolId = extractToolId(input, manifest);
+
+  let onChain = null;
+  let collections = [];
+  if (toolId) {
+    onChain = await getToolConfig(toolId);
+    if (onChain) collections = await getCollections(onChain.accessPredicate, toolId);
+  }
+
+  const endpointProbe = input.probeEndpoint === false ? {
+    attempted: false,
+    status: null,
+    paymentRequired: false,
+    requirementCount: 0,
+    networks: [],
+    payTo: [],
+    latencyMs: null,
+    error: "disabled_by_input",
+  } : await probeEndpoint(endpoint, Math.min(timeoutMs, 10_000));
+
+  const hashMatchesOnChain = Boolean(onChain && manifestHash && onChain.manifestHash?.toLowerCase() === manifestHash.toLowerCase());
+  const metadataMatches = Boolean(onChain && onChain.metadataURI === manifestUrl);
+  const toolPassCollectionConfigured = collections.includes(TOOL_PASS_COLLECTION);
+  const endpointLive = endpointProbe.attempted && endpointProbe.status != null && endpointProbe.status < 500;
+
+  const problems = [];
+  if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
+  if (toolId && !onChain) problems.push("toolId has no registry config");
+  if (onChain && !metadataMatches) problems.push("on-chain metadataURI differs from checked manifest URL");
+  if (onChain && !hashMatchesOnChain) problems.push("live manifest hash differs from on-chain manifestHash");
+  if (onChain && !toolPassCollectionConfigured) problems.push("Tool Pass collection is not configured on the access predicate");
+  if (endpointProbe.attempted && !endpointLive) problems.push("endpoint probe failed or returned server error");
+
+  const verdict = problems.length === 0 ? "pass" : validation.ok && endpointLive ? "warn" : "fail";
+
+  return {
+    slug: slug || null,
+    manifestUrl,
+    endpoint,
+    chain: "base",
+    registry: TOOL_REGISTRY,
+    fetchedAt: new Date().toISOString(),
+    verdict,
+    problems,
+    manifest: {
+      status: manifestFetch.status,
+      valid: validation.ok,
+      hash: manifestHash,
+      name: manifest.name || null,
+      description: manifest.description || null,
+      issues: validation.issues,
+      latencyMs: manifestFetch.latencyMs,
+    },
+    onChain: onChain ? {
+      ...onChain,
+      metadataMatches,
+      hashMatches: hashMatchesOnChain,
+      toolPassCollectionConfigured,
+      collections,
+    } : null,
+    endpointProbe,
+    evidence: {
+      rpcUrlsTried: BASE_RPC_URLS.map((url) => new URL(url).origin),
+      registryCall: toolId ? "getToolConfig(uint256)" : "not attempted; no toolId supplied or present in manifest",
+      predicateCall: onChain?.accessPredicate ? "getCollections(uint256)" : "not attempted; no access predicate",
+      manifestBytes: manifestFetch.bytes,
+      toolPassCollection: TOOL_PASS_COLLECTION,
+    },
+  };
+}
