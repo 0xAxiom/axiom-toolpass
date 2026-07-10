@@ -1,0 +1,16 @@
+slug: mcp-first-call-card
+name: MCP First Call Card
+lane: agent
+deployable: true
+price_usdc: "0.02"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 120
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://modelcontextprotocol.io/"
+  - "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json"
+trust_signals:
+  evidence_required: true
+  ssrf_guard: "https-only, no credentials, DNS lookup rejects private/loopback/link-local/multicast targets"
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
