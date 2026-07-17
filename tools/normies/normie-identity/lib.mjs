@@ -19,10 +19,19 @@ const identityCache = new Map();
 const infoCache = new Map();
 
 async function fetchJson(url) {
-  const r = await fetch(url, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(10_000),
-  });
+  let r;
+  try {
+    r = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (cause) {
+    const err = new Error(`normies api unavailable: ${cause instanceof Error ? cause.message : String(cause)}`);
+    err.httpStatus = 504;
+    err.code = "upstream_unavailable";
+    err.cause = cause;
+    throw err;
+  }
   if (!r.ok) {
     const body = await r.text().catch(() => "");
     const err = new Error(`normies api ${r.status}: ${body.slice(0, 200)}`);
