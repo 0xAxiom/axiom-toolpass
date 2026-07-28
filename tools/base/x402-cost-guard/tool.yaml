@@ -1,0 +1,5 @@
+slug: x402-cost-guard
+lane: base
+status: active
+access: paid-or-pass
+description: Decide whether one or more x402 payment requirements fit a caller budget before paying.

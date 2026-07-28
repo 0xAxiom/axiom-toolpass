@@ -1,0 +1,107 @@
+/**
+ * x402-cost-guard — pure library.
+ *
+ * No payment, no signing, no network calls. Converts x402 atomic USDC amounts
+ * into decimal USDC and selects the cheapest requirement compatible with the
+ * caller's preferred network/asset budget.
+ */
+
+const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
+const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+
+function atomicUsdcToDecimal(value) {
+  if (value == null) return null;
+  const s = String(value);
+  if (!/^\d+$/.test(s)) return null;
+  try {
+    return Number((Number(BigInt(s)) / 1_000_000).toFixed(6));
+  } catch {
+    return null;
+  }
+}
+
+function normalizeNetwork(value) {
+  if (value == null) return null;
+  const s = String(value).toLowerCase();
+  if (BASE_NETWORK_ALIASES.has(s)) return "eip155:8453";
+  return s;
+}
+
+function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo }) {
+  const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
+  const usdc = atomicUsdcToDecimal(amountRaw);
+  const network = normalizeNetwork(req.network ?? req.chain ?? null);
+  const asset = req.asset ?? req.token ?? null;
+  const assetNorm = asset ? String(asset).toLowerCase() : null;
+  const payTo = req.payTo ?? req.recipient ?? null;
+  const preferredNetworkNorm = normalizeNetwork(preferredNetwork);
+  const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
+
+  const networkCompatible = network === preferredNetworkNorm;
+  const assetCompatible = !assetNorm || assetNorm === preferredAssetNorm;
+  const payToPresent = Boolean(payTo);
+  const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
+  const compatible = networkCompatible && assetCompatible && amountValid && (allowMissingPayTo || payToPresent);
+
+  const warnings = [];
+  if (!networkCompatible) warnings.push("network mismatch");
+  if (!assetCompatible) warnings.push("asset mismatch");
+  if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
+  if (!payToPresent) warnings.push("missing payTo recipient");
+
+  return {
+    index,
+    scheme: req.scheme ?? req.type ?? null,
+    network,
+    asset: asset ?? null,
+    payTo: payTo ?? null,
+    maxAmountRequired: amountRaw == null ? null : String(amountRaw),
+    usdc,
+    resource: req.resource ?? null,
+    description: req.description ?? null,
+    compatible,
+    warnings,
+  };
+}
+
+export function guardX402Cost({ accepts = [], maxUsdc = 0.05, preferredNetwork = "eip155:8453", preferredAsset = BASE_USDC, allowMissingPayTo = false } = {}) {
+  if (!Array.isArray(accepts) || accepts.length === 0) {
+    const e = new Error("accepts must be a non-empty array of x402 payment requirements");
+    e.httpStatus = 400;
+    e.code = "bad_input";
+    throw e;
+  }
+
+  const requirements = accepts.map((req, index) => normalizeRequirement(req || {}, index, { preferredNetwork, preferredAsset, allowMissingPayTo }));
+  const compatible = requirements.filter(r => r.compatible).sort((a, b) => a.usdc - b.usdc);
+  const cheapestCompatible = compatible[0] || null;
+  const cheapestUsdc = cheapestCompatible?.usdc ?? null;
+
+  const warnings = [];
+  if (compatible.length === 0) warnings.push("no compatible payment requirement found");
+  if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
+  if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
+  if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
+
+  let decision = "deny";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc) decision = "allow";
+  else if (cheapestCompatible) decision = "review";
+
+  return {
+    decision,
+    allowed: decision === "allow",
+    maxUsdc,
+    cheapestCompatible,
+    cheapestUsdc,
+    compatibleCount: compatible.length,
+    requirementCount: requirements.length,
+    warnings,
+    requirements,
+    evidence: {
+      preferredNetwork: normalizeNetwork(preferredNetwork),
+      preferredAsset: String(preferredAsset || BASE_USDC),
+      allowMissingPayTo,
+      inputCount: accepts.length,
+    },
+  };
+}
