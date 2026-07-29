@@ -9,6 +9,30 @@
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 
+function parseMaybeJson(value) {
+  if (value == null || typeof value !== "string") return value ?? null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try { return JSON.parse(trimmed); } catch {}
+  try {
+    return JSON.parse(Buffer.from(trimmed, "base64").toString("utf8"));
+  } catch {}
+  return trimmed;
+}
+
+function extractAccepts(input) {
+  if (Array.isArray(input.accepts)) return { accepts: input.accepts, source: "accepts" };
+  const parsed = parseMaybeJson(input.envelope);
+  if (Array.isArray(parsed)) return { accepts: parsed, source: "envelope[]" };
+  if (parsed && typeof parsed === "object") {
+    if (Array.isArray(parsed.accepts)) return { accepts: parsed.accepts, source: "envelope.accepts" };
+    if (Array.isArray(parsed.paymentRequirements)) return { accepts: parsed.paymentRequirements, source: "envelope.paymentRequirements" };
+    if (Array.isArray(parsed.requirements)) return { accepts: parsed.requirements, source: "envelope.requirements" };
+    if (Array.isArray(parsed.x402?.paymentRequirements)) return { accepts: parsed.x402.paymentRequirements, source: "envelope.x402.paymentRequirements" };
+  }
+  return { accepts: [], source: "none" };
+}
+
 function atomicUsdcToDecimal(value) {
   if (value == null) return null;
   const s = String(value);
@@ -64,9 +88,16 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   };
 }
 
-export function guardX402Cost({ accepts = [], maxUsdc = 0.05, preferredNetwork = "eip155:8453", preferredAsset = BASE_USDC, allowMissingPayTo = false } = {}) {
+export function guardX402Cost(input = {}) {
+  const { accepts, source } = extractAccepts(input);
+  const {
+    maxUsdc = 0.05,
+    preferredNetwork = "eip155:8453",
+    preferredAsset = BASE_USDC,
+    allowMissingPayTo = false,
+  } = input;
   if (!Array.isArray(accepts) || accepts.length === 0) {
-    const e = new Error("accepts must be a non-empty array of x402 payment requirements");
+    const e = new Error("accepts or envelope must contain a non-empty x402 payment requirements array");
     e.httpStatus = 400;
     e.code = "bad_input";
     throw e;
@@ -101,6 +132,7 @@ export function guardX402Cost({ accepts = [], maxUsdc = 0.05, preferredNetwork =
       preferredNetwork: normalizeNetwork(preferredNetwork),
       preferredAsset: String(preferredAsset || BASE_USDC),
       allowMissingPayTo,
+      inputSource: source,
       inputCount: accepts.length,
     },
   };
