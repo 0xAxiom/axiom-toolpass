@@ -40,7 +40,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "x402 Cost Guard",
   description:
-    "Budget guard for x402 quotes. Pass a full 402 payment envelope or one or more payment requirements and get a deterministic spend/no-spend decision, cheapest compatible requirement, Base USDC compatibility checks, per-quote USDC normalization, and warnings before an agent pays. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
+    "Budget guard for x402 quotes. Pass one or more payment requirements from a 402 envelope and get a deterministic spend/no-spend decision, cheapest compatible requirement, Base USDC compatibility checks, per-quote USDC normalization, and warnings before an agent pays. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
   category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["x402", "budget", "base", "usdc", "payment", "guard"],
@@ -54,10 +54,6 @@ export const tool = {
         maxItems: 20,
         description: "Payment requirements copied from an x402 envelope's accepts/paymentRequirements array.",
         items: { type: "object" },
-      },
-      envelope: {
-        type: ["object", "string"],
-        description: "Optional full x402 402 body or base64/JSON string. The guard extracts accepts/paymentRequirements/requirements when accepts[] is omitted.",
       },
       maxUsdc: {
         type: "number",
@@ -82,11 +78,8 @@ export const tool = {
         description: "If false, requirements missing a payTo/recipient are not eligible.",
       },
     },
+    required: ["accepts"],
     additionalProperties: false,
-    anyOf: [
-      { required: ["accepts"] },
-      { required: ["envelope"] },
-    ],
   },
   inputsZod,
 
