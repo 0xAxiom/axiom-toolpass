@@ -40,7 +40,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "x402 Cost Guard",
   description:
-    "Budget guard for x402 quotes. Pass one or more payment requirements from a 402 envelope and get a deterministic spend/no-spend decision, recommended next step, cheapest compatible requirement, Base USDC compatibility checks, per-quote USDC normalization, and warnings before an agent pays. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
+    "Budget guard for x402 quotes. Pass one or more payment requirements from a 402 envelope and get a deterministic spend/no-spend decision, cheapest compatible requirement, Base USDC compatibility checks, per-quote USDC normalization, and warnings before an agent pays. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
   category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["x402", "budget", "base", "usdc", "payment", "guard"],
@@ -88,16 +88,6 @@ export const tool = {
     properties: {
       decision: { type: "string", enum: ["allow", "review", "deny"] },
       allowed: { type: "boolean" },
-      actionPlan: {
-        type: "object",
-        properties: {
-          nextStep: { type: "string", enum: ["safe_to_prepare_payment_outside_this_tool", "human_or_policy_review_before_payment", "do_not_pay"] },
-          reason: { type: "string" },
-          reasons: { type: "array", items: { type: "string" } },
-          spendCeilingDeltaUsdc: { type: ["number", "null"] },
-          selectedRequirementIndex: { type: ["integer", "null"] },
-        },
-      },
       maxUsdc: { type: "number" },
       cheapestCompatible: { type: ["object", "null"] },
       cheapestUsdc: { type: ["number", "null"] },
@@ -107,7 +97,7 @@ export const tool = {
       requirements: { type: "array", items: { type: "object" } },
       evidence: { type: "object" },
     },
-    required: ["decision", "allowed", "actionPlan", "maxUsdc", "cheapestCompatible", "cheapestUsdc", "compatibleCount", "requirementCount", "warnings", "requirements", "evidence"],
+    required: ["decision", "allowed", "maxUsdc", "cheapestCompatible", "cheapestUsdc", "compatibleCount", "requirementCount", "warnings", "requirements", "evidence"],
   },
 
   pricing: {
