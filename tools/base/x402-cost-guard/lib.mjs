@@ -88,6 +88,29 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   };
 }
 
+function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }) {
+  const reasons = [];
+  if (requirements.length === 0) reasons.push("no payment requirements were found");
+  if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
+  if (cheapestCompatible?.usdc != null && cheapestCompatible.usdc > maxUsdc) reasons.push("cheapest compatible requirement exceeds maxUsdc");
+  if (requirements.some(r => r.payTo == null)) reasons.push("one or more requirements omit payTo recipient");
+  if (new Set(requirements.map(r => r.payTo).filter(Boolean)).size > 1) reasons.push("multiple payTo recipients were present");
+
+  const nextStep = decision === "allow"
+    ? "safe_to_prepare_payment_outside_this_tool"
+    : decision === "review"
+      ? "human_or_policy_review_before_payment"
+      : "do_not_pay";
+
+  return {
+    nextStep,
+    reason: reasons[0] || "cheapest compatible Base USDC quote is within maxUsdc",
+    reasons,
+    spendCeilingDeltaUsdc: cheapestCompatible?.usdc != null ? Number((maxUsdc - cheapestCompatible.usdc).toFixed(6)) : null,
+    selectedRequirementIndex: cheapestCompatible?.index ?? null,
+  };
+}
+
 export function guardX402Cost(input = {}) {
   const { accepts, source } = extractAccepts(input);
   const {
@@ -118,9 +141,12 @@ export function guardX402Cost(input = {}) {
   if (cheapestCompatible && cheapestUsdc <= maxUsdc) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
+  const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements });
+
   return {
     decision,
     allowed: decision === "allow",
+    actionPlan,
     maxUsdc,
     cheapestCompatible,
     cheapestUsdc,
