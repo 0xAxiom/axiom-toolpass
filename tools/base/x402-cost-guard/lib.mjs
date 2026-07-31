@@ -90,11 +90,12 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
 
 function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }) {
   const reasons = [];
+  const uniqueRecipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
   if (requirements.length === 0) reasons.push("no payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (cheapestCompatible?.usdc != null && cheapestCompatible.usdc > maxUsdc) reasons.push("cheapest compatible requirement exceeds maxUsdc");
   if (requirements.some(r => r.payTo == null)) reasons.push("one or more requirements omit payTo recipient");
-  if (new Set(requirements.map(r => r.payTo).filter(Boolean)).size > 1) reasons.push("multiple payTo recipients were present");
+  if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
 
   const nextStep = decision === "allow"
     ? "safe_to_prepare_payment_outside_this_tool"
@@ -108,6 +109,8 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
     reasons,
     spendCeilingDeltaUsdc: cheapestCompatible?.usdc != null ? Number((maxUsdc - cheapestCompatible.usdc).toFixed(6)) : null,
     selectedRequirementIndex: cheapestCompatible?.index ?? null,
+    recipientCount: uniqueRecipients.length,
+    selectedPayTo: cheapestCompatible?.payTo ?? null,
   };
 }
 
@@ -130,11 +133,13 @@ export function guardX402Cost(input = {}) {
   const compatible = requirements.filter(r => r.compatible).sort((a, b) => a.usdc - b.usdc);
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
+  const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
 
   const warnings = [];
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
+  if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
 
   let decision = "deny";
@@ -160,6 +165,8 @@ export function guardX402Cost(input = {}) {
       allowMissingPayTo,
       inputSource: source,
       inputCount: accepts.length,
+      recipientCount: recipients.length,
+      recipients,
     },
   };
 }
