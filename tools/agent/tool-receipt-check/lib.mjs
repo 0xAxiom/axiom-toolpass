@@ -20,6 +20,8 @@ const BASE_RPC_URLS = [
 const TOOL_REGISTRY = "0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1";
 const TOOL_PASS_COLLECTION = "0xfc9ce3990f85fa1a3a0ee51a710642396a6cad82";
 const CLAWBOTS_ORIGIN = "https://www.clawbots.org";
+const CLAWBOTS_WELL_KNOWN_PREFIX = `${CLAWBOTS_ORIGIN}/.well-known/ai-tool/`;
+const MAX_MANIFEST_BYTES = 1_048_576;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 const REGISTRY_ABI = parseAbi([
@@ -46,11 +48,21 @@ function inferSlugFromManifestUrl(url) {
   return m ? m[1] : null;
 }
 
+function assertCanonicalManifestUrl(urlString) {
+  const url = new URL(urlString);
+  if (url.protocol !== "https:") throw error("manifestUrl must use https://", "https_required");
+  if (url.origin !== CLAWBOTS_ORIGIN) {
+    throw error("manifestUrl must use the canonical clawbots.org origin", "manifest_origin_mismatch");
+  }
+  if (url.search || url.hash || !url.toString().startsWith(CLAWBOTS_WELL_KNOWN_PREFIX) || !url.pathname.endsWith(".json")) {
+    throw error("manifestUrl must be a canonical /.well-known/ai-tool/<slug>.json URL", "manifest_url_not_canonical");
+  }
+  return url;
+}
+
 function manifestUrlForInput(input) {
   if (input.manifestUrl) {
-    const url = new URL(input.manifestUrl);
-    if (url.protocol !== "https:") throw error("manifestUrl must use https://", "https_required");
-    return url.toString();
+    return assertCanonicalManifestUrl(input.manifestUrl).toString();
   }
   if (!input.slug) throw error("provide either slug or manifestUrl", "missing_locator");
   return `${CLAWBOTS_ORIGIN}/.well-known/ai-tool/${input.slug}.json`;
@@ -94,20 +106,31 @@ async function fetchJson(url, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
+  const bytes = new TextEncoder().encode(text).length;
+  const textIssues = [];
+  if (res.status >= 300 && res.status < 400) textIssues.push("manifest redirected; refusing non-terminal metadata response");
+  if (bytes > MAX_MANIFEST_BYTES) textIssues.push("manifest exceeds 1 MiB safety cap");
+  if (text.startsWith("\uFEFF")) textIssues.push("manifest contains UTF-8 BOM");
+  if (text !== text.normalize("NFC")) textIssues.push("manifest is not NFC-normalized");
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch {}
   return {
     status: res.status,
     ok: res.ok,
     contentType: res.headers.get("content-type"),
-    bytes: text.length,
+    bytes,
     latencyMs: Date.now() - started,
     json,
+    textIssues,
   };
 }
 
 async function fetchManifest(url, timeoutMs) {
+  assertCanonicalManifestUrl(url);
   const fetched = await fetchJson(url, timeoutMs);
+  if (fetched.textIssues.length) {
+    throw error(`manifest canonical-text check failed: ${fetched.textIssues.join("; ")}`, "manifest_text_not_canonical", fetched.status >= 500 ? 502 : 400);
+  }
   if (!fetched.ok || !fetched.json) {
     throw error(`manifest fetch failed: status ${fetched.status}`, "manifest_fetch_failed", fetched.status >= 500 ? 502 : 400);
   }
@@ -160,6 +183,21 @@ function extractToolId(input, manifest) {
 function parseJsonSafe(text) {
   if (!text) return null;
   try { return JSON.parse(text); } catch { return null; }
+}
+
+function creatorFromManifest(manifest) {
+  return normalizeAddress(manifest?.creatorAddress || manifest?.creator || manifest?.creator_address);
+}
+
+function isCanonicalBytes32(value) {
+  return typeof value === "string" && /^0x[0-9a-f]{64}$/.test(value);
+}
+
+function canonicalHexProblems({ manifestHash, onChain }) {
+  const problems = [];
+  if (manifestHash && !isCanonicalBytes32(manifestHash)) problems.push("computed manifest hash is not canonical lowercase bytes32 hex");
+  if (onChain?.manifestHash && !isCanonicalBytes32(onChain.manifestHash)) problems.push("on-chain manifestHash is not canonical lowercase bytes32 hex");
+  return problems;
 }
 
 function extractRequirements(status, headers, json) {
@@ -243,13 +281,18 @@ export async function checkToolReceipt(input = {}) {
 
   const hashMatchesOnChain = Boolean(onChain && manifestHash && onChain.manifestHash?.toLowerCase() === manifestHash.toLowerCase());
   const metadataMatches = Boolean(onChain && onChain.metadataURI === manifestUrl);
+  const manifestCreator = creatorFromManifest(manifest);
+  const creatorMatchesOnChain = Boolean(onChain && manifestCreator && onChain.creator === manifestCreator);
   const toolPassCollectionConfigured = collections.includes(TOOL_PASS_COLLECTION);
   const endpointLive = endpointProbe.attempted && endpointProbe.status != null && endpointProbe.status < 500;
 
   const problems = [];
   if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
+  problems.push(...canonicalHexProblems({ manifestHash, onChain }));
+  if (!manifestCreator) problems.push("manifest has no creator address to compare against the ToolRegistry creator");
   if (toolId && !onChain) problems.push("toolId has no registry config");
   if (onChain && !metadataMatches) problems.push("on-chain metadataURI differs from checked manifest URL");
+  if (onChain && !creatorMatchesOnChain) problems.push("manifest creatorAddress differs from on-chain ToolRegistry creator");
   if (onChain && !hashMatchesOnChain) problems.push("live manifest hash differs from on-chain manifestHash");
   if (onChain && !toolPassCollectionConfigured) problems.push("Tool Pass collection is not configured on the access predicate");
   if (endpointProbe.attempted && !endpointLive) problems.push("endpoint probe failed or returned server error");
