@@ -8,6 +8,7 @@
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const NEAR_EXPIRY_MS = 60_000;
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -44,6 +45,21 @@ function atomicUsdcToDecimal(value) {
   }
 }
 
+function parseExpiryMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value > 10_000_000_000 ? value : value * 1000;
+  }
+  const s = String(value).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n > 10_000_000_000 ? n : n * 1000;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function normalizeNetwork(value) {
   if (value == null) return null;
   const s = String(value).toLowerCase();
@@ -58,6 +74,9 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const asset = req.asset ?? req.token ?? null;
   const assetNorm = asset ? String(asset).toLowerCase() : null;
   const payTo = req.payTo ?? req.recipient ?? null;
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const expiresAtMs = parseExpiryMs(expiresAt);
+  const nowMs = Date.now();
   const preferredNetworkNorm = normalizeNetwork(preferredNetwork);
   const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
 
@@ -65,13 +84,18 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const assetCompatible = !assetNorm || assetNorm === preferredAssetNorm;
   const payToPresent = Boolean(payTo);
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
-  const compatible = networkCompatible && assetCompatible && amountValid && (allowMissingPayTo || payToPresent);
+  const expiryValid = expiresAt == null || expiresAtMs != null;
+  const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
+  const compatible = networkCompatible && assetCompatible && amountValid && (allowMissingPayTo || payToPresent) && expired !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
   if (!assetCompatible) warnings.push("asset mismatch");
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
+  if (!expiryValid) warnings.push("unparseable expiry");
+  if (expired === true) warnings.push("expired quote");
+  if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
 
   return {
     index,
@@ -83,6 +107,10 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     usdc,
     resource: req.resource ?? null,
     description: req.description ?? null,
+    expiresAt: expiresAt == null ? null : String(expiresAt),
+    expiresAtMs,
+    expired,
+    expiresInSeconds: expiresAtMs == null ? null : Math.floor((expiresAtMs - nowMs) / 1000),
     compatible,
     warnings,
   };
@@ -95,6 +123,8 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (cheapestCompatible?.usdc != null && cheapestCompatible.usdc > maxUsdc) reasons.push("cheapest compatible requirement exceeds maxUsdc");
   if (requirements.some(r => r.payTo == null)) reasons.push("one or more requirements omit payTo recipient");
+  if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
 
   const nextStep = decision === "allow"
@@ -139,6 +169,9 @@ export function guardX402Cost(input = {}) {
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
+  if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
+  if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
   if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
 
