@@ -6,6 +6,8 @@
  * caller's preferred network/asset budget.
  */
 
+import { createHash } from "node:crypto";
+
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 const NEAR_EXPIRY_MS = 60_000;
@@ -43,6 +45,27 @@ function atomicUsdcToDecimal(value) {
   } catch {
     return null;
   }
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function quoteFingerprint(req) {
+  const stable = {
+    scheme: req.scheme ?? null,
+    network: req.network ?? null,
+    asset: req.asset ? String(req.asset).toLowerCase() : null,
+    payTo: req.payTo ? String(req.payTo).toLowerCase() : null,
+    maxAmountRequired: req.maxAmountRequired ?? null,
+    resource: req.resource ?? null,
+    expiresAt: req.expiresAt ?? null,
+  };
+  return `sha256:${createHash("sha256").update(canonicalJson(stable)).digest("hex")}`;
 }
 
 function parseExpiryMs(value) {
@@ -97,7 +120,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
 
-  return {
+  const normalized = {
     index,
     scheme: req.scheme ?? req.type ?? null,
     network,
@@ -114,6 +137,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     compatible,
     warnings,
   };
+  return { ...normalized, quoteFingerprint: quoteFingerprint(normalized) };
 }
 
 function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }) {
@@ -141,6 +165,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
     selectedRequirementIndex: cheapestCompatible?.index ?? null,
     recipientCount: uniqueRecipients.length,
     selectedPayTo: cheapestCompatible?.payTo ?? null,
+    selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
   };
 }
 
