@@ -30,6 +30,7 @@ const inputsZod = z.object({
   preferredNetwork: z.string().default("eip155:8453"),
   preferredAsset: z.string().default("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
   allowMissingPayTo: z.boolean().default(false),
+  expectedPayTo: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
 }).strict().refine(v => Array.isArray(v.accepts) || v.envelope != null, {
   message: "provide accepts[] or envelope",
   path: ["accepts"],
@@ -76,6 +77,11 @@ export const tool = {
         type: "boolean",
         default: false,
         description: "If false, requirements missing a payTo/recipient are not eligible.",
+      },
+      expectedPayTo: {
+        type: "string",
+        pattern: "^0x[a-fA-F0-9]{40}$",
+        description: "Optional expected recipient address. When set, only matching payTo/recipient requirements can be selected.",
       },
     },
     required: ["accepts"],
