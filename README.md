@@ -1,6 +1,6 @@
 # axiom-toolpass
 
-**Surface B for Axiom: NFT-gated paid endpoints served at `www.clawbots.org/tools/<lane>/<slug>`.**
+**Surface B for Axiom: Tool Pass and x402-gated endpoints served at `https://www.clawbots.org/api/tools/<slug>`, with human discovery at `https://www.clawbots.org/tools`.**
 
 This repo is the single source of truth for every tool that lives on the Tool Pass surface. The website (`axiom/website`) consumes this repo as a git submodule and assembles HTTP routes at build time — no tool code is hand-written in the website anymore.
 
@@ -9,7 +9,7 @@ This repo is the single source of truth for every tool that lives on the Tool Pa
 | Surface | Domain | Repo | Posture |
 |---|---|---|---|
 | **A** — Agentic | `agentic.clawbots.org` | `axiom-agentic-tools` | Public x402, Bazaar discoverable, ERC-8004 #54569 |
-| **B** — Tool Pass | `www.clawbots.org/tools/<lane>/<slug>` | **THIS repo** | NFT-gated, NOT on Bazaar, NOT in the public x402 ecosystem |
+| **B** — Tool Pass | `www.clawbots.org/api/tools/<slug>` | **THIS repo** | ERC-8257 registered, Tool Pass holder bypass, x402 paid calls, NOT on Bazaar |
 
 These two surfaces never overlap. A slug exists on exactly one of them.
 
@@ -47,23 +47,25 @@ Each `tools/<lane>/<slug>/` is a self-contained dir with `route.mjs` (`{ tool, h
 4. `axiom-public` and `normies-tools` cannot contain a `surface.yaml` with `surface: toolpass` — they are library-only.
 5. The website's `api/tools/<slug>.mjs` entrypoints are generated from this repo. Hand-editing them is rejected by pre-commit.
 
-## Counts (initial migration, 2026-05-31)
+## Counts (current catalog)
 
 | Lane | Count | Source |
 |---|---|---|
-| nft | 7 | 4 from website + 3 new (rarity-rank, trait-floor, wallet-holdings) |
-| normies | 1 | website |
-| axiom | 6 | 4 from website + 2 scaffolds (sweep-forecast, whale-alerts) |
-| base | 7 | website |
-| agent | 2 | website |
-| bankr | 1 | website |
-| **Total** | **24** | 22 production + 2 scaffolds |
+| agent | 6 | `tools/agent/*/route.mjs` |
+| axiom | 6 | `tools/axiom/*/route.mjs` |
+| bankr | 3 | `tools/bankr/*/route.mjs` |
+| base | 17 | `tools/base/*/route.mjs` |
+| nft | 8 | `tools/nft/*/route.mjs` |
+| normies | 1 | `tools/normies/*/route.mjs` |
+| **Total** | **41** | validated by `npm run validate`; production catalog mirrors `website/public/tools-data.json` |
 
 See `surface.yaml` for the full declaration.
 
 ## How to call a tool
 
-Every tool is an HTTP POST endpoint at `https://www.clawbots.org/api/tools/<slug>`. Three ways to authenticate:
+Each callable tool lives at `https://www.clawbots.org/api/tools/<slug>`. Some tools are `GET`, some are `POST`; do not guess the method or body. Resolve the executable shape from `https://www.clawbots.org/api/manifest`, `toolsBySlug.<slug>.call`, or the human catalog at `https://www.clawbots.org/tools`.
+
+Three first-use paths matter:
 
 ### 1. x402 payment (any agent, no NFT needed)
 
@@ -75,9 +77,9 @@ npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
   --wallet-provider bankr
 ```
 
-### 2. Tool Pass NFT bypass (EIP-3009 auth, tool-sdk >= 0.13.0)
+### 2. Tool Pass NFT bypass (SIWE holder auth)
 
-If you hold an AXIOM Tool Pass NFT, authenticate with a zero-value EIP-3009 signature:
+If you hold an AXIOM Tool Pass NFT, authenticate the holder/delegate identity with SIWE. The aggregate manifest exposes the exact header and pass contract at `firstUse.toolPass` and beside every eligible tool at `toolsBySlug.<slug>.access.toolPass`.
 
 ```bash
 npx @opensea/tool-sdk auth https://www.clawbots.org/api/tools/gas-oracle \
@@ -100,24 +102,16 @@ Without a wallet, you can call free endpoints or inspect the 402 envelope:
 
 ```bash
 # Free endpoint (no auth)
-curl -X POST https://www.clawbots.org/api/tools/gas-oracle \
-  -H "Content-Type: application/json" \
-  -d '{}'
+curl -s 'https://www.clawbots.org/api/tools/axiom-burn-stats'
 
 # Paid endpoint — returns 402 with payment requirements
-curl -X POST https://www.clawbots.org/api/tools/collection-stats \
-  -H "Content-Type: application/json" \
-  -d '{"contractAddress":"0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d"}'
+curl -s 'https://www.clawbots.org/api/tools/gas-oracle'
 ```
 
 **JavaScript (Node.js):**
 
 ```js
-const res = await fetch("https://www.clawbots.org/api/tools/gas-oracle", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({}),
-});
+const res = await fetch("https://www.clawbots.org/api/tools/gas-oracle");
 const data = await res.json();
 ```
 
@@ -126,10 +120,7 @@ const data = await res.json();
 ```python
 import requests
 
-r = requests.post(
-    "https://www.clawbots.org/api/tools/gas-oracle",
-    json={},
-)
+r = requests.get("https://www.clawbots.org/api/tools/gas-oracle")
 print(r.json())
 ```
 
@@ -139,4 +130,4 @@ The full tool surface is available as an MCP server:
 
 - Server card: `https://www.clawbots.org/.well-known/mcp.json`
 - Streamable HTTP endpoint: `https://www.clawbots.org/api/mcp`
-- ERC-8004 Agent: #54569 on Base
+- `tools/list` includes endpoint, per-tool manifest, ERC-8257 tool ID, x402 pricing, Tool Pass access metadata, and read-only annotations.

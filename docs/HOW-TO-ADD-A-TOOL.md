@@ -77,12 +77,21 @@ CI runs the validators. Once merged, the website's prebuild picks up the submodu
 
 ### 7. Verify after deploy
 
+Use the generated aggregate manifest to get the real method and body; tools are not all POST routes.
+
 ```bash
-curl -i "https://www.clawbots.org/tools/<lane>/<slug>" -X POST \
-  -H "content-type: application/json" -d '{ /* ... */ }'
+curl -s "https://www.clawbots.org/api/manifest" | jq '.toolsBySlug["<slug>"].call'
 ```
 
-Status 200 + valid JSON matching `outputsZod` = shipped.
+Then call the API route, not the human `/tools` page:
+
+```bash
+curl -i "https://www.clawbots.org/api/tools/<slug>" \
+  -H "content-type: application/json" \
+  -d '{ /* valid manifest body when call.method is POST */ }'
+```
+
+Expected unauthenticated status depends on access mode: free and free-tier tools return `200`; priced tools return a `402` x402 envelope on `eip155:8453`; pass-only tools return a zero-value identity challenge with `maxAmountRequired: "0"`. After ERC-8257 registration, verify the per-tool `/.well-known/ai-tool/<slug>.json` manifest hash, on-chain `toolId`, and Tool Pass predicate collection before calling it shipped.
 
 ## What NOT to do
 

@@ -3,11 +3,11 @@
 ## How a Tool Pass URL becomes a response
 
 ```
-client → www.clawbots.org/tools/nft/sweep-quote
+client → www.clawbots.org/api/tools/sweep-quote
               │
               ▼
    ┌───────────────────────────────────────────────────┐
-   │ axiom/website (Next.js + Vercel functions)        │
+   │ axiom/website (Astro + Vercel functions)          │
    │                                                   │
    │  api/tools/sweep-quote.mjs  (generated, 4 lines)  │
    │      ↓ imports { tool, handler }                  │
@@ -46,7 +46,7 @@ client → www.clawbots.org/tools/nft/sweep-quote
                                               Vercel deploy
                                                       │
                                                       ▼
-                                          www.clawbots.org/tools/...
+                                          www.clawbots.org/api/tools/...
 
 ┌─────────────────────────────┐         ┌─────────────────────────────┐
 │  axiom-agentic-tools        │         │  axiom-public               │
@@ -123,6 +123,13 @@ Three options were on the table:
 
 Submodule wins because: 1 fewer moving part (no npm publish), build doesn't need npm network (Vercel can cache), SHA pin is unambiguous.
 
-## NFT gating (planned, not implemented)
+## Access and payment gates (implemented)
 
-Today every `/api/tools/<slug>` is free public access. The Tool Pass NFT gate is implemented at `src/pages/api/tool-pass/[id].json.ts` for NFT metadata only — actual gating of tool endpoints is a follow-up. When implemented, it will live in `api/_lib/gate.mjs` (the wrapper already calls `checkAccess()`) and read the caller's wallet from an x-tool-pass-signature header.
+Production tool endpoints are no longer all-free public routes. The live catalog currently has 41 enabled Tool Pass tools, all with ERC-8257 on-chain tool IDs. The website wrapper resolves `tool.access` before calling the handler and returns one of the documented first-use paths:
+
+- **Free or free-tier**: unauthenticated calls return `200` when the tool is intentionally free or tiered with public fields.
+- **x402 priced**: unauthenticated paid calls return `402` with `accepts[0].network === "eip155:8453"`, decimal USDC amount in discovery metadata, and atomic `maxAmountRequired` in both discovery metadata and the 402 envelope.
+- **Tool Pass holder bypass**: eligible tools expose SIWE holder auth metadata in `/api/manifest` under `firstUse.toolPass` and beside each tool at `toolsBySlug.<slug>.access.toolPass`.
+- **Pass-only identity proof**: pass-only routes that have no x402 price return a zero-value identity challenge with `maxAmountRequired: "0"` rather than a paid quote.
+
+The consumer contract is generated through the website surfaces: `/api/manifest`, `/tools`, `/tools.llms.txt`, `/skill.md`, `/.well-known/mcp.json`, `/api/mcp`, and per-tool `/.well-known/ai-tool/<slug>.json` manifests. Do not hand-maintain method, price, or Tool Pass examples here when the aggregate manifest already exposes the executable `call` shape.

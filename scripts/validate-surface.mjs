@@ -94,6 +94,50 @@ if (fs.existsSync(agenticToolsDir)) {
   }
 }
 
+// First-use docs drift guard. These stale phrases have previously routed agents
+// to the human /tools page as if it were callable, implied every route was POST,
+// or described the pre-gating/all-free migration state after production gates
+// were live. Keep the repo docs aligned with /api/manifest as the source of
+// executable method, body, payment, Tool Pass, and ERC-8257 metadata.
+const docDriftChecks = [
+  {
+    file: "README.md",
+    forbidden: [
+      "www.clawbots.org/tools/<lane>/<slug>",
+      "Every tool is an HTTP POST endpoint",
+      "**Total** | **24**",
+      "ERC-8004 Agent: #54569 on Base",
+    ],
+  },
+  {
+    file: "docs/ARCHITECTURE.md",
+    forbidden: [
+      "Today every `/api/tools/<slug>` is free public access",
+      "NFT gating (planned, not implemented)",
+      "x-tool-pass-signature",
+      "www.clawbots.org/tools/...",
+    ],
+  },
+  {
+    file: "docs/HOW-TO-ADD-A-TOOL.md",
+    forbidden: [
+      "https://www.clawbots.org/tools/<lane>/<slug>",
+      "Status 200 + valid JSON matching `outputsZod` = shipped",
+    ],
+  },
+];
+
+for (const check of docDriftChecks) {
+  const filePath = path.join(ROOT, check.file);
+  if (!fs.existsSync(filePath)) continue;
+  const text = fs.readFileSync(filePath, "utf8");
+  for (const phrase of check.forbidden) {
+    if (text.includes(phrase)) {
+      violations.push(`${check.file}: stale first-use docs phrase still present: ${JSON.stringify(phrase)}`);
+    }
+  }
+}
+
 const totalTools = seenSlugs.size;
 console.log(`✓ scanned ${totalTools} tool${totalTools === 1 ? "" : "s"} across ${declaredLanes.size} lane${declaredLanes.size === 1 ? "" : "s"}`);
 
