@@ -101,6 +101,12 @@ if (fs.existsSync(agenticToolsDir)) {
 // executable method, body, payment, Tool Pass, and ERC-8257 metadata.
 const docDriftChecks = [
   {
+    file: "package.json",
+    forbidden: [
+      "www.clawbots.org/tools/<lane>/<slug>",
+    ],
+  },
+  {
     file: "README.md",
     forbidden: [
       "www.clawbots.org/tools/<lane>/<slug>",
