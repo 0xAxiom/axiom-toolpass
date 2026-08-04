@@ -31,7 +31,7 @@ NEW TOOL
                               │ → agentic.clawbots.org │ │ NFT/OpenSea  → tools/nft/  │
                               │ Public x402.           │ │ Normies-specific           │
                               │ Bazaar discoverable.   │ │              → tools/normies/│
-                              │ ERC-8004 agent #1183.  │ │ $AXIOM internal            │
+                              │ ERC-8004 agent #54569. │ │ $AXIOM internal            │
                               │ MCP Registry listed.   │ │              → tools/axiom/│
                               │ Smithery listed.       │ │ Generic Base util          │
                               └────────────────────────┘ │              → tools/base/ │
@@ -40,11 +40,13 @@ NEW TOOL
                                                          │ Bankr-signals derived      │
                                                          │              → tools/bankr/│
                                                          │                            │
-                                                         │ → www.clawbots.org/tools/  │
-                                                         │     <lane>/<slug>          │
-                                                         │ NFT-gated via Tool Pass.   │
+                                                         │ → www.clawbots.org/api/    │
+                                                         │     tools/<slug>           │
+                                                         │ Discovery: /tools and     │
+                                                         │     /api/manifest.        │
+                                                         │ Tool Pass bypass + x402.  │
+                                                         │ ERC-8257 registered.      │
                                                          │ NOT on Bazaar.             │
-                                                         │ NOT in x402 public market. │
                                                          └────────────────────────────┘
 ```
 
