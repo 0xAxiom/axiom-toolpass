@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Surface B for Axiom — NFT-gated paid endpoints served at www.clawbots.org/tools/<lane>/<slug>",
+  "description": "Surface B for Axiom: Tool Pass and x402-gated endpoints served at www.clawbots.org/api/tools/<slug>",
   "license": "MIT",
   "repository": {
     "type": "git",
