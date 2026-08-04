@@ -101,6 +101,16 @@ if (fs.existsSync(agenticToolsDir)) {
 // executable method, body, payment, Tool Pass, and ERC-8257 metadata.
 const docDriftChecks = [
   {
+    file: "surface.yaml",
+    forbidden: [
+      "url_pattern: /tools/<lane>/<slug>",
+      "NFT Tool Pass holders only (planned; today: free)",
+      "ERC-8004 agent #1183",
+      "NOT registered to ERC-8004 agent",
+      "NOT discoverable on x402 Bazaar",
+    ],
+  },
+  {
     file: "package.json",
     forbidden: [
       "www.clawbots.org/tools/<lane>/<slug>",
