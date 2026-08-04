@@ -131,6 +131,15 @@ const docDriftChecks = [
       "Status 200 + valid JSON matching `outputsZod` = shipped",
     ],
   },
+  {
+    file: "docs/DECISION-TREE.md",
+    forbidden: [
+      "www.clawbots.org/tools/",
+      "www.clawbots.org/tools/<lane>/<slug>",
+      "ERC-8004 agent #1183",
+      "NOT in x402 public market",
+    ],
+  },
 ];
 
 for (const check of docDriftChecks) {
