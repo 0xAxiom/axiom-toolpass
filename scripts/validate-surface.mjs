@@ -21,6 +21,7 @@ const TOOLS = path.join(ROOT, "tools");
 
 const violations = [];
 const seenSlugs = new Map(); // slug → lane
+const laneCounts = new Map(); // lane → deployable tool dirs
 
 // Read declared lanes from surface.yaml (simple line parse — avoid yaml dep)
 const surfaceYaml = fs.readFileSync(path.join(ROOT, "surface.yaml"), "utf8");
@@ -46,6 +47,7 @@ for (const lane of fs.readdirSync(TOOLS)) {
   for (const slug of fs.readdirSync(lanePath)) {
     const slugPath = path.join(lanePath, slug);
     if (!fs.statSync(slugPath).isDirectory()) continue;
+    laneCounts.set(lane, (laneCounts.get(lane) ?? 0) + 1);
 
     // Slug uniqueness
     if (seenSlugs.has(slug)) {
@@ -167,6 +169,44 @@ for (const check of docDriftChecks) {
     if (text.includes(phrase)) {
       violations.push(`${check.file}: stale first-use docs phrase still present: ${JSON.stringify(phrase)}`);
     }
+  }
+}
+
+// README count drift guard. The README is a first-use surface for agents and
+// humans deciding whether this repo is the canonical Tool Pass catalog. Keep its
+// lane counts tied to the source tree rather than letting old catalog totals
+// survive after tools move between lanes or are added/retired.
+const readmePath = path.join(ROOT, "README.md");
+if (fs.existsSync(readmePath)) {
+  const readme = fs.readFileSync(readmePath, "utf8");
+  const readmeCounts = new Map();
+  let readmeTotal = null;
+  for (const line of readme.split("\n")) {
+    const laneMatch = line.match(/^\|\s*([a-z][a-z0-9-]*)\s*\|\s*(\d+)\s*\|/);
+    if (laneMatch) {
+      readmeCounts.set(laneMatch[1], Number(laneMatch[2]));
+      continue;
+    }
+    const totalMatch = line.match(/^\|\s*\*\*Total\*\*\s*\|\s*\*\*(\d+)\*\*\s*\|/);
+    if (totalMatch) readmeTotal = Number(totalMatch[1]);
+  }
+
+  for (const lane of [...declaredLanes].sort()) {
+    const actual = laneCounts.get(lane) ?? 0;
+    const documented = readmeCounts.get(lane);
+    if (documented !== actual) {
+      violations.push(`README.md: lane count for ${lane} is ${documented ?? "missing"}, expected ${actual}`);
+    }
+  }
+
+  for (const lane of readmeCounts.keys()) {
+    if (!declaredLanes.has(lane)) {
+      violations.push(`README.md: lane count row for undeclared lane ${lane}`);
+    }
+  }
+
+  if (readmeTotal !== seenSlugs.size) {
+    violations.push(`README.md: total count is ${readmeTotal ?? "missing"}, expected ${seenSlugs.size}`);
   }
 }
 
