@@ -53,15 +53,21 @@ for (const lane of fs.readdirSync(TOOLS)) {
     }
     seenSlugs.set(slug, lane);
 
-    // Required files. Every tool must have either:
-    //   (a) route.mjs exporting `tool` + `handler`  (source of truth for metadata)
-    //   (b) STATUS.md flagging the tool as scaffold/needs-adapter
-    // tool.yaml is OPTIONAL — only needed when route.mjs lacks a `tool` export
-    // or when non-runtime metadata (deployable, gating) needs to be overridden.
+    // Required files. Every tool must have both runtime code and non-runtime
+    // catalog metadata. `route.mjs` is the executable source of truth consumed by
+    // the website wrapper; `tool.yaml` carries deployability, gating, owner, data
+    // source, and trust-signal metadata used by operators and catalog audits.
+    // STATUS.md may describe a scaffold/blocker, but it does not replace either
+    // required file for a deployable Tool Pass directory.
     const routePath = path.join(slugPath, "route.mjs");
+    const yamlPath = path.join(slugPath, "tool.yaml");
     const hasRoute = fs.existsSync(routePath);
-    const hasYaml = fs.existsSync(path.join(slugPath, "tool.yaml"));
+    const hasYaml = fs.existsSync(yamlPath);
     const hasStatus = fs.existsSync(path.join(slugPath, "STATUS.md"));
+
+    if (!hasYaml) {
+      violations.push(`${lane}/${slug}: missing tool.yaml`);
+    }
 
     if (!hasRoute) {
       violations.push(`${lane}/${slug}: missing route.mjs`);
