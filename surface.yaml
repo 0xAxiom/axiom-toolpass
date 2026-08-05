@@ -1,13 +1,13 @@
 # Surface declaration for this repo. Read by pre-commit guardrails + the
 # website's prebuild script when assembling routes.
 
-surface: toolpass             # toolpass | agentic — never both
+surface: toolpass             # toolpass | agentic - never both
 domain: www.clawbots.org
-url_pattern: /tools/<lane>/<slug>
-gating: nft-pass              # NFT Tool Pass holders only (planned; today: free)
-x402_market: false            # NOT discoverable on x402 Bazaar / agentic.market
-erc8004_agent: null           # NOT registered to ERC-8004 agent #1183
-mcp_registry: false           # NOT published to MCP Registry
+url_pattern: /api/tools/<slug>
+gating: paid-or-pass          # x402 paid calls with Tool Pass holder bypass
+x402_market: false            # not Bazaar-listed; x402 pricing is exposed via /api/manifest
+erc8004_agent: null           # not bound to the Surface A ERC-8004 agent #54569
+mcp_registry: false           # not published to MCP Registry
 smithery: false
 
 # Canonical owner — every tool here pays-to-this-wallet if/when monetized.
