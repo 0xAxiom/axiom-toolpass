@@ -139,6 +139,7 @@ const docDriftChecks = [
     forbidden: [
       "https://www.clawbots.org/tools/<lane>/<slug>",
       "Status 200 + valid JSON matching `outputsZod` = shipped",
+      "free and free-tier tools return `200`; priced tools return a `402` x402 envelope",
     ],
   },
   {

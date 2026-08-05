@@ -91,7 +91,16 @@ curl -i "https://www.clawbots.org/api/tools/<slug>" \
   -d '{ /* valid manifest body when call.method is POST */ }'
 ```
 
-Expected unauthenticated status depends on access mode: free and free-tier tools return `200`; priced tools return a `402` x402 envelope on `eip155:8453`; pass-only tools return a zero-value identity challenge with `maxAmountRequired: "0"`. After ERC-8257 registration, verify the per-tool `/.well-known/ai-tool/<slug>.json` manifest hash, on-chain `toolId`, and Tool Pass predicate collection before calling it shipped.
+Expected unauthenticated status depends on access mode:
+
+- **Ordinary public-free tools** return `200` with valid JSON.
+- **Tiered tools** return `200` for public fields while exposing premium x402 and Tool Pass holder challenges in `/api/manifest`.
+- **Priced tools** return a `402` x402 envelope on `eip155:8453` with an atomic `accepts[0].maxAmountRequired` quote.
+- **Pass-only tools** return a zero-value EIP-3009 identity challenge on `eip155:8453` with `maxAmountRequired: "0"`, not a paid USDC quote.
+
+Tool SDK-compatible gated invocation is a retry flow, not just a status check. The caller reads the `402` challenge, creates the approved `X-Payment` proof or Tool Pass SIWE holder proof, retries the same route with the valid header, then receives the handler result. The website gate must verify the predicate or priced payment before handler access, settle priced x402 payments before returning premium data, and await any usage/reporting side effect that matters for attribution before the serverless response exits.
+
+After ERC-8257 registration, verify the per-tool `/.well-known/ai-tool/<slug>.json` manifest hash, on-chain `toolId`, and Tool Pass predicate collection before calling it shipped.
 
 ## What NOT to do
 
