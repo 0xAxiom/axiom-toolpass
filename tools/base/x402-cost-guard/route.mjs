@@ -30,6 +30,7 @@ const inputsZod = z.object({
   preferredNetwork: z.string().default("eip155:8453"),
   preferredAsset: z.string().default("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
   allowMissingPayTo: z.boolean().default(false),
+  expectedPayTo: z.string().optional(),
 }).strict().refine(v => Array.isArray(v.accepts) || v.envelope != null, {
   message: "provide accepts[] or envelope",
   path: ["accepts"],
@@ -40,7 +41,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "x402 Cost Guard",
   description:
-    "Budget guard for x402 quotes. Pass one or more payment requirements from a 402 envelope and get a deterministic spend/no-spend decision, cheapest compatible requirement, Base USDC compatibility checks, per-quote USDC normalization, and warnings before an agent pays. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
+    "Budget guard for x402 quotes. Pass one or more payment requirements from a 402 envelope and get a deterministic spend/no-spend decision, cheapest compatible requirement, Base USDC compatibility checks, expected payTo recipient matching, per-quote USDC normalization, and warnings before an agent pays. $0.01 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
   category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["x402", "budget", "base", "usdc", "payment", "guard"],
@@ -77,6 +78,10 @@ export const tool = {
         default: false,
         description: "If false, requirements missing a payTo/recipient are not eligible.",
       },
+      expectedPayTo: {
+        type: "string",
+        description: "Optional expected payTo recipient. When set, quotes paying any other recipient are denied.",
+      },
     },
     required: ["accepts"],
     additionalProperties: false,
@@ -112,7 +117,7 @@ export const tool = {
   access: { mode: "paid" },
 
   rateLimits: { perIp: { rpm: 60 }, perWallet: { rpm: 600 } },
-  cache: { keyFields: ["accepts", "maxUsdc", "preferredNetwork", "preferredAsset", "allowMissingPayTo"], ttlMs: 300_000, cdnMaxAge: 300, cdnSMaxAge: 300, swrSec: 600 },
+  cache: { keyFields: ["accepts", "maxUsdc", "preferredNetwork", "preferredAsset", "allowMissingPayTo", "expectedPayTo"], ttlMs: 300_000, cdnMaxAge: 300, cdnSMaxAge: 300, swrSec: 600 },
 
   permissions: { requiresOwnershipOf: null },
   surfaces: { rest: true, market: true, mcp: true },
