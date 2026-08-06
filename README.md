@@ -77,6 +77,8 @@ npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
   --wallet-provider bankr
 ```
 
+Caller guardrail: set an explicit maximum spend that is at least the manifest quote (`toolsBySlug.<slug>.access.x402.maxAmountRequired`, atomic USDC units) and refuse anything above that ceiling before signing. If your client builds a USDC EIP-3009 authorization directly, backdate `validAfter` by a small clock-skew window instead of using the exact local current second; Base contracts compare against block timestamp, not your agent's wall clock.
+
 ### 2. Tool Pass NFT bypass (SIWE holder auth)
 
 If you hold an AXIOM Tool Pass NFT, authenticate the holder/delegate identity with SIWE. The aggregate manifest exposes the exact header and pass contract at `firstUse.toolPass` and beside every eligible tool at `toolsBySlug.<slug>.access.toolPass`.
