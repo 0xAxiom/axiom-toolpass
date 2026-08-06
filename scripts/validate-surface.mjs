@@ -222,6 +222,34 @@ if (fs.existsSync(howToPath)) {
   }
 }
 
+// Public first-use docs must not teach hosted agents to paste or load raw keys.
+// Tool Pass payment/auth examples should route through managed providers, Bankr,
+// or SIWE holder proofs. Keep this source-repo guard aligned with the website
+// generated-docs regression so raw-key-shaped examples cannot land upstream and
+// later get copied into /tools.llms.txt or /skill.md.
+const rawKeyDocPhrases = [
+  "privateKeyToAccount",
+  "--wallet-provider private-key",
+  "0xYOUR_PRIVATE_KEY",
+  "PRIVATE_KEY=",
+  "WALLET_PRIVATE_KEY",
+];
+for (const relativePath of [
+  "README.md",
+  "docs/ARCHITECTURE.md",
+  "docs/HOW-TO-ADD-A-TOOL.md",
+  "docs/DECISION-TREE.md",
+]) {
+  const filePath = path.join(ROOT, relativePath);
+  if (!fs.existsSync(filePath)) continue;
+  const text = fs.readFileSync(filePath, "utf8");
+  for (const phrase of rawKeyDocPhrases) {
+    if (text.includes(phrase)) {
+      violations.push(`${relativePath}: raw/private-key-shaped auth example is forbidden: ${JSON.stringify(phrase)}`);
+    }
+  }
+}
+
 const totalTools = seenSlugs.size;
 console.log(`✓ scanned ${totalTools} tool${totalTools === 1 ? "" : "s"} across ${declaredLanes.size} lane${declaredLanes.size === 1 ? "" : "s"}`);
 
