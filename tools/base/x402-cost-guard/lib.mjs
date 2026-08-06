@@ -3,7 +3,7 @@
  *
  * No payment, no signing, no network calls. Converts x402 atomic USDC amounts
  * into decimal USDC and selects the cheapest requirement compatible with the
- * caller's preferred network/asset budget.
+ * caller's preferred network/asset budget, expected recipient, and resource host.
  */
 
 import { createHash } from "node:crypto";
@@ -83,6 +83,15 @@ function parseExpiryMs(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function normalizeNetwork(value) {
   if (value == null) return null;
   const s = String(value).toLowerCase();
@@ -90,7 +99,7 @@ function normalizeNetwork(value) {
   return s;
 }
 
-function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo }) {
+function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo, expectedResourceHost }) {
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
   const usdc = atomicUsdcToDecimal(amountRaw);
   const network = normalizeNetwork(req.network ?? req.chain ?? null);
@@ -102,20 +111,28 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const nowMs = Date.now();
   const preferredNetworkNorm = normalizeNetwork(preferredNetwork);
   const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
+  const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
+  const expectedResourceHostNorm = expectedResourceHost ? String(expectedResourceHost).toLowerCase() : null;
+  const resourceHost = hostnameFromResource(req.resource);
 
   const networkCompatible = network === preferredNetworkNorm;
   const assetCompatible = !assetNorm || assetNorm === preferredAssetNorm;
   const payToPresent = Boolean(payTo);
+  const payToCompatible = !expectedPayToNorm || String(payTo || "").toLowerCase() === expectedPayToNorm;
+  const resourceHostCompatible = !expectedResourceHostNorm || resourceHost === expectedResourceHostNorm;
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
   const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
-  const compatible = networkCompatible && assetCompatible && amountValid && (allowMissingPayTo || payToPresent) && expired !== true;
+  const compatible = networkCompatible && assetCompatible && payToCompatible && resourceHostCompatible && amountValid && (allowMissingPayTo || payToPresent) && expired !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
   if (!assetCompatible) warnings.push("asset mismatch");
+  if (!payToCompatible) warnings.push("payTo mismatch");
+  if (!resourceHostCompatible) warnings.push("resource host mismatch");
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
+  if (req.resource && resourceHost == null) warnings.push("unparseable resource URL");
   if (!expiryValid) warnings.push("unparseable expiry");
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
@@ -129,6 +146,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
     usdc,
     resource: req.resource ?? null,
+    resourceHost,
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -140,13 +158,15 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   return { ...normalized, quoteFingerprint: quoteFingerprint(normalized) };
 }
 
-function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }) {
+function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, expectedPayTo, expectedResourceHost }) {
   const reasons = [];
   const uniqueRecipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
   if (requirements.length === 0) reasons.push("no payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (cheapestCompatible?.usdc != null && cheapestCompatible.usdc > maxUsdc) reasons.push("cheapest compatible requirement exceeds maxUsdc");
   if (requirements.some(r => r.payTo == null)) reasons.push("one or more requirements omit payTo recipient");
+  if (expectedPayTo && !requirements.some(r => String(r.payTo || "").toLowerCase() === expectedPayTo)) reasons.push("no payment requirement matches expectedPayTo");
+  if (expectedResourceHost && !requirements.some(r => r.resourceHost === expectedResourceHost)) reasons.push("no payment requirement resource matches expectedResourceHost");
   if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
@@ -165,6 +185,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
     selectedRequirementIndex: cheapestCompatible?.index ?? null,
     recipientCount: uniqueRecipients.length,
     selectedPayTo: cheapestCompatible?.payTo ?? null,
+    selectedResourceHost: cheapestCompatible?.resourceHost ?? null,
     selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
   };
 }
@@ -176,6 +197,8 @@ export function guardX402Cost(input = {}) {
     preferredNetwork = "eip155:8453",
     preferredAsset = BASE_USDC,
     allowMissingPayTo = false,
+    expectedPayTo,
+    expectedResourceHost,
   } = input;
   if (!Array.isArray(accepts) || accepts.length === 0) {
     const e = new Error("accepts or envelope must contain a non-empty x402 payment requirements array");
@@ -184,7 +207,9 @@ export function guardX402Cost(input = {}) {
     throw e;
   }
 
-  const requirements = accepts.map((req, index) => normalizeRequirement(req || {}, index, { preferredNetwork, preferredAsset, allowMissingPayTo }));
+  const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
+  const expectedResourceHostNorm = expectedResourceHost ? String(expectedResourceHost).toLowerCase() : null;
+  const requirements = accepts.map((req, index) => normalizeRequirement(req || {}, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo: expectedPayToNorm, expectedResourceHost: expectedResourceHostNorm }));
   const compatible = requirements.filter(r => r.compatible).sort((a, b) => a.usdc - b.usdc);
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
@@ -194,6 +219,9 @@ export function guardX402Cost(input = {}) {
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
+  if (expectedPayToNorm && !requirements.some(r => String(r.payTo || "").toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
+  if (expectedResourceHostNorm && !requirements.some(r => r.resourceHost === expectedResourceHostNorm)) warnings.push("no requirement resource host matches expectedResourceHost");
+  if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
@@ -204,7 +232,7 @@ export function guardX402Cost(input = {}) {
   if (cheapestCompatible && cheapestUsdc <= maxUsdc) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
-  const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements });
+  const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, expectedPayTo: expectedPayToNorm, expectedResourceHost: expectedResourceHostNorm });
 
   return {
     decision,
@@ -221,6 +249,8 @@ export function guardX402Cost(input = {}) {
       preferredNetwork: normalizeNetwork(preferredNetwork),
       preferredAsset: String(preferredAsset || BASE_USDC),
       allowMissingPayTo,
+      expectedPayTo: expectedPayToNorm,
+      expectedResourceHost: expectedResourceHostNorm,
       inputSource: source,
       inputCount: accepts.length,
       recipientCount: recipients.length,
