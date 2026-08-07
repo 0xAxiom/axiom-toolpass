@@ -122,6 +122,15 @@ function normalizeNetwork(value) {
   return s;
 }
 
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo }) {
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
   const usdc = atomicUsdcToDecimal(amountRaw);
@@ -148,6 +157,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (!assetCompatible) warnings.push("asset mismatch");
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
+  if (req.resource && hostnameFromResource(req.resource) == null) warnings.push("unparseable resource URL");
   if (!expiryValid) warnings.push("unparseable expiry");
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
@@ -161,6 +171,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
     usdc,
     resource: req.resource ?? null,
+    resourceHost: hostnameFromResource(req.resource),
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -221,6 +232,7 @@ export function guardX402Cost(input = {}) {
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
+  const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
 
   const warnings = [];
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
@@ -230,6 +242,8 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
   if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
+  if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
 
@@ -258,6 +272,7 @@ export function guardX402Cost(input = {}) {
       inputCount: accepts.length,
       recipientCount: recipients.length,
       recipients,
+      resourceHosts,
       responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
