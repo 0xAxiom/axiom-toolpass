@@ -209,16 +209,16 @@ if (fs.existsSync(readmePath)) {
     violations.push(`README.md: total count is ${readmeTotal ?? "missing"}, expected ${seenSlugs.size}`);
   }
 
-  if (!readme.includes("maximum spend") || !readme.includes("maxAmountRequired") || !readme.includes("validAfter")) {
-    violations.push("README.md: x402 first-use docs must name maximum spend ceilings, maxAmountRequired, and validAfter clock-skew handling");
+  if (!readme.includes("maximum spend") || !readme.includes("maxAmountRequired") || !readme.includes("validAfter") || !readme.includes("payTo") || !readme.includes("resource")) {
+    violations.push("README.md: x402 first-use docs must name maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, and validAfter clock-skew handling");
   }
 }
 
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
 if (fs.existsSync(howToPath)) {
   const howTo = fs.readFileSync(howToPath, "utf8");
-  if (!howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter")) {
-    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach buyer max-spend ceilings and EIP-3009 validAfter clock-skew handling");
+  if (!howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource")) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach buyer max-spend ceilings, approved payTo/resource binding, and EIP-3009 validAfter clock-skew handling");
   }
 }
 
