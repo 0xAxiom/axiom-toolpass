@@ -8,7 +8,7 @@ This repo is the single source of truth for every tool that lives on the Tool Pa
 
 | Surface | Domain | Repo | Posture |
 |---|---|---|---|
-| **A** — Agentic | `agentic.clawbots.org` | `axiom-agentic-tools` | Public x402, Bazaar discoverable, ERC-8004 #54569 |
+| **A** — Agentic | `agentic.clawbots.org` | `axiom-agentic-tools` | Public x402, Bazaar discoverable, ERC-8004 agent identity advertised by that surface |
 | **B** — Tool Pass | `www.clawbots.org/api/tools/<slug>` | **THIS repo** | ERC-8257 registered, Tool Pass holder bypass, x402 paid calls, NOT on Bazaar |
 
 These two surfaces never overlap. A slug exists on exactly one of them.

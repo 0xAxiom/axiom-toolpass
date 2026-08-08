@@ -23,17 +23,49 @@ function parseMaybeJson(value) {
   return trimmed;
 }
 
+function findResponseIntegrityMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidates = [
+    value.responseIntegrity,
+    value.response_integrity,
+    value.extensions?.responseIntegrity,
+    value.extensions?.["response-integrity"],
+    value.extensions?.["http-message-signatures"],
+    value.x402?.responseIntegrity,
+    value.x402?.extensions?.["http-message-signatures"],
+  ].filter(Boolean);
+  const directFields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+    .filter(field => Object.prototype.hasOwnProperty.call(value, field));
+  const raw = candidates[0] ?? (directFields.length ? value : null);
+  if (!raw || typeof raw !== "object") return null;
+  const fields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+    .filter(field => Object.prototype.hasOwnProperty.call(raw, field) || Object.prototype.hasOwnProperty.call(value, field));
+  const standard = String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures");
+  const signatureSchemes = raw.signatureSchemes ?? value.signatureSchemes ?? null;
+  return {
+    present: true,
+    standard,
+    fields,
+    registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
+    signatureSchemes: Array.isArray(signatureSchemes) ? signatureSchemes.map(String) : signatureSchemes == null ? [] : [String(signatureSchemes)],
+    advisory: "preserve and validate advertised response-integrity metadata before trusting a signed payment response",
+  };
+}
+
 function extractAccepts(input) {
-  if (Array.isArray(input.accepts)) return { accepts: input.accepts, source: "accepts" };
-  const parsed = parseMaybeJson(input.envelope);
-  if (Array.isArray(parsed)) return { accepts: parsed, source: "envelope[]" };
-  if (parsed && typeof parsed === "object") {
-    if (Array.isArray(parsed.accepts)) return { accepts: parsed.accepts, source: "envelope.accepts" };
-    if (Array.isArray(parsed.paymentRequirements)) return { accepts: parsed.paymentRequirements, source: "envelope.paymentRequirements" };
-    if (Array.isArray(parsed.requirements)) return { accepts: parsed.requirements, source: "envelope.requirements" };
-    if (Array.isArray(parsed.x402?.paymentRequirements)) return { accepts: parsed.x402.paymentRequirements, source: "envelope.x402.paymentRequirements" };
+  if (Array.isArray(input.accepts)) {
+    return { accepts: input.accepts, source: "accepts", responseIntegrity: findResponseIntegrityMetadata(input) };
   }
-  return { accepts: [], source: "none" };
+  const parsed = parseMaybeJson(input.envelope);
+  const responseIntegrity = findResponseIntegrityMetadata(parsed) ?? findResponseIntegrityMetadata(input);
+  if (Array.isArray(parsed)) return { accepts: parsed, source: "envelope[]", responseIntegrity };
+  if (parsed && typeof parsed === "object") {
+    if (Array.isArray(parsed.accepts)) return { accepts: parsed.accepts, source: "envelope.accepts", responseIntegrity };
+    if (Array.isArray(parsed.paymentRequirements)) return { accepts: parsed.paymentRequirements, source: "envelope.paymentRequirements", responseIntegrity };
+    if (Array.isArray(parsed.requirements)) return { accepts: parsed.requirements, source: "envelope.requirements", responseIntegrity };
+    if (Array.isArray(parsed.x402?.paymentRequirements)) return { accepts: parsed.x402.paymentRequirements, source: "envelope.x402.paymentRequirements", responseIntegrity };
+  }
+  return { accepts: [], source: "none", responseIntegrity };
 }
 
 function atomicUsdcToDecimal(value) {
@@ -191,7 +223,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
 }
 
 export function guardX402Cost(input = {}) {
-  const { accepts, source } = extractAccepts(input);
+  const { accepts, source, responseIntegrity } = extractAccepts(input);
   const {
     maxUsdc = 0.05,
     preferredNetwork = "eip155:8453",
@@ -214,6 +246,7 @@ export function guardX402Cost(input = {}) {
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
+  const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
 
   const warnings = [];
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
@@ -226,7 +259,10 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
   if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
+  if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
+  if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
 
   let decision = "deny";
   if (cheapestCompatible && cheapestUsdc <= maxUsdc) decision = "allow";
@@ -255,6 +291,8 @@ export function guardX402Cost(input = {}) {
       inputCount: accepts.length,
       recipientCount: recipients.length,
       recipients,
+      resourceHosts,
+      responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
 }
