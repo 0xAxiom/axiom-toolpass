@@ -1,8 +1,8 @@
 # axiom-whale-alerts
 
-Push-style tagged whale-transfer feed for $AXIOM on Base — exposed as a paid agent endpoint.
+Tagged whale-transfer feed for AXIOM on Base, exposed as ERC-8257 #128 and served through the canonical Tool Pass endpoint.
 
-Different shape from the other axiom-tools endpoints: subscribers POST a webhook URL + USD threshold, and tagged transfer events are pushed to them as they happen. GET is also available for pull-style readers.
+The live callable path is `https://www.clawbots.org/api/tools/axiom-whale-alerts`. Use POST JSON for first-use calls because the inputs are numeric; GET remains available for simple pull-style readers.
 
 ## Why this exists
 
@@ -26,40 +26,35 @@ Transfers that don't match any of these are dropped — the moat is the tag, not
 
 | Caller | Cost |
 |--------|------|
-| AXIOM Tool Pass holder (`x-pass-holder` + onchain `balanceOf ≥ 1`) | Free |
-| Everyone else | x402: $0.01 USDC on Base per call |
+| AXIOM Tool Pass holder (SIWE holder authorization) | Free |
+| Everyone else | x402: $0.02 USDC on Base per call |
 
 ## Routes
 
 | Method · Path | What |
 |---------------|------|
-| `GET  /api/axiom-whale-alerts` | Current tagged feed. Optional `?threshold_usd=` and `?cohort=`. |
-| `POST /api/axiom-whale-alerts` | Subscribe a webhook. Body: `{ token, threshold_usd, webhook_url }`. Returns the subscription record + a preview of currently-matching events. |
-| `GET  /.well-known/ai-tool/axiom-whale-alerts.json` | ERC-8257 manifest |
+| `POST https://www.clawbots.org/api/tools/axiom-whale-alerts` | Preferred first-use call. Body: `{ "thresholdUsd": 1000, "lookbackBlocks": 5000 }`. Unauthenticated callers receive the x402 challenge before the handler runs. |
+| `GET  https://www.clawbots.org/api/tools/axiom-whale-alerts` | Pull-style feed using defaults or flat query fields such as `?thresholdUsd=1000&lookbackBlocks=5000`. |
+| `GET  https://www.clawbots.org/.well-known/ai-tool/axiom-whale-alerts.json` | ERC-8257 manifest with `onChain.toolId: 128`. |
 
 ## Sample curl
 
-GET the feed (free for pass holders):
+POST the documented first-use body. Without x402 payment or SIWE holder auth, this reaches the paid envelope and should return `402` on `eip155:8453` with `maxAmountRequired: "20000"`.
 
 ```bash
-curl -H "x-pass-holder: 0xYourWallet" \
-     "https://axiom-tools-hazel.vercel.app/api/axiom-whale-alerts?threshold_usd=500&cohort=dumper" | jq
+curl -s 'https://www.clawbots.org/api/tools/axiom-whale-alerts' \
+  -X POST \
+  -H 'content-type: application/json' \
+  -d '{"thresholdUsd":1000,"lookbackBlocks":5000}'
 ```
 
-Subscribe a webhook:
+GET the feed with flat query fields, also gated before handler execution for non-holders:
 
 ```bash
-curl -X POST -H "x-pass-holder: 0xYourWallet" \
-     -H "content-type: application/json" \
-     -d '{
-       "token": "0xf3Ce5dDAAb6C133F9875a4a46C55cf0b58111B07",
-       "threshold_usd": 500,
-       "webhook_url": "https://agent.example/whale-hook"
-     }' \
-     https://axiom-tools-hazel.vercel.app/api/axiom-whale-alerts | jq
+curl -s 'https://www.clawbots.org/api/tools/axiom-whale-alerts?thresholdUsd=1000&lookbackBlocks=5000'
 ```
 
-Without a pass, the client receives an HTTP 402 with an `accepts` x402 envelope; sign the payment authorization, replay with `x-payment: <base64>` and the gate verifies+settles before serving.
+Tool Pass holders can call the same endpoint with the SIWE holder authorization described in `/api/manifest` under `toolsBySlug.axiom-whale-alerts.access.toolPass`.
 
 ## Sample response (GET)
 
@@ -95,27 +90,27 @@ Without a pass, the client receives an HTTP 402 with an `accepts` x402 envelope;
 ```
 ┌──────────────────────┐    ┌────────────────────┐    ┌────────────────┐
 │ Base RPC (eth_getLogs│    │ DexScreener        │    │ Base RPC       │
-│  for $AXIOM Transfer)│    │ (pair + priceUsd)  │    │ (batched       │
+│  for AXIOM Transfer) │    │ (pair + priceUsd)  │    │ (batched       │
 │                      │    │                    │    │  txCount + ts) │
 └──────────┬───────────┘    └─────────┬──────────┘    └────────┬───────┘
            │                          │                        │
            ▼                          ▼                        ▼
   ┌───────────────────────────────────────────────────────────────┐
-  │ tools/axiom-whale-alerts/index.mjs   (pure data layer)        │
-  │   • amount filter via priceUsd                                │
-  │   • address-set classification                                │
-  │   • new-wallet check (batched eth_getTransactionCount)        │
-  │   • per-tx dedupe                                             │
+  │ tools/axiom/axiom-whale-alerts/lib.mjs                       │
+  │   - amount filter via priceUsd                                │
+  │   - address-set classification                                │
+  │   - new-wallet check (batched eth_getTransactionCount)        │
+  │   - per-tx dedupe                                             │
   └─────────────────────────┬─────────────────────────────────────┘
                             ▼
-                ┌────────────────────────┐
-                │ api/axiom-whale-alerts │  ──▶ agents (GET / POST)
-                │ (gate + cache + route) │
-                └────────────────────────┘
+                ┌──────────────────────────────────────┐
+                │ api/tools/axiom-whale-alerts.mjs     │
+                │ (Tool Pass + x402 gate + route shim) │
+                └──────────────────────────────────────┘
 ```
 
 - **Live-fetch model**, not snapshot. Whale events are time-sensitive — a 24h-old snapshot is useless for a "dumper just hit" alert.
-- 30s in-memory cache per `threshold_usd` to flatten request spikes.
+- 30s in-memory cache per `thresholdUsd` to flatten request spikes.
 - All onchain reads use the zero-dep raw `fetch` + JSON-RPC pattern. The new-wallet check and per-block timestamp lookups are **batched** in a single `rpcBatch()` call to stay friendly to the public Base RPC.
 - `discoveredPairs` exposes which addresses the classifier treated as "the pool" — useful to audit when the DEX architecture changes (e.g. Uniswap V3 → V4 singleton).
 
@@ -125,20 +120,14 @@ V4 uses a singleton `PoolManager` — there is no per-pool contract. When DexScr
 
 ## Outbound webhook delivery
 
-This endpoint accepts subscriptions and returns the current preview synchronously. Actual outbound `POST` delivery to `webhook_url` is the responsibility of the dispatch cron (separate process, not part of this Vercel function), which:
-
-1. Polls this endpoint (or the underlying data layer directly) on a short interval.
-2. Diffs against the last-delivered watermark per subscription.
-3. POSTs new events to `webhook_url` with header `x-axiom-whale-sig: <hmac-sha256 of body>`.
-
-That cron is wired up outside this repo. The subscription `id` returned here is a deterministic hash of `(webhook_url, token, threshold_usd)`, so re-subscribing is idempotent.
+This endpoint returns a bounded live preview synchronously. Durable outbound webhook delivery is not part of the Vercel route; a future dispatch worker would need its own signed-delivery receipts before webhook subscription claims become production surface. Until then, agents should use the callable GET/POST feed and carry their own polling watermark.
 
 ## Local test
 
 ```bash
-node tools/axiom-whale-alerts/index.mjs --pretty
-node tools/axiom-whale-alerts/index.mjs --threshold 250 --blocks 5000 --pretty
-node tools/axiom-whale-alerts/index.mjs > /tmp/whale-feed.json
+node --check tools/axiom/axiom-whale-alerts/lib.mjs
+node --check tools/axiom/axiom-whale-alerts/route.mjs
+node -e "import('./tools/axiom/axiom-whale-alerts/lib.mjs').then(async m => console.log(await m.getWhaleEvents({ thresholdUsd: 1000, lookbackBlocks: 500 })))"
 ```
 
 ## Configuration

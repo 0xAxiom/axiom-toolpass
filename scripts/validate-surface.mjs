@@ -255,6 +255,36 @@ for (const relativePath of [
   }
 }
 
+// Tool-local first-use docs drift guard. Per-tool READMEs and STATUS files are
+// often copied into operator notes, so stale preview URLs or pre-registration
+// claims there can misroute agents even when the aggregate catalog is correct.
+const toolLocalDocForbidden = [
+  "axiom-tools-hazel.vercel.app",
+  "/api/axiom-whale-alerts",
+  "threshold_usd",
+  "x-pass-holder",
+  "Pending: on-chain toolId registration",
+  "toolId currently null",
+];
+for (const lane of fs.readdirSync(TOOLS)) {
+  const lanePath = path.join(TOOLS, lane);
+  if (!fs.statSync(lanePath).isDirectory()) continue;
+  for (const slug of fs.readdirSync(lanePath)) {
+    const slugPath = path.join(lanePath, slug);
+    if (!fs.statSync(slugPath).isDirectory()) continue;
+    for (const docName of ["README.md", "STATUS.md"]) {
+      const filePath = path.join(slugPath, docName);
+      if (!fs.existsSync(filePath)) continue;
+      const text = fs.readFileSync(filePath, "utf8");
+      for (const phrase of toolLocalDocForbidden) {
+        if (text.includes(phrase)) {
+          violations.push(`${path.relative(ROOT, filePath)}: stale tool-local first-use docs phrase still present: ${JSON.stringify(phrase)}`);
+        }
+      }
+    }
+  }
+}
+
 const totalTools = seenSlugs.size;
 console.log(`✓ scanned ${totalTools} tool${totalTools === 1 ? "" : "s"} across ${declaredLanes.size} lane${declaredLanes.size === 1 ? "" : "s"}`);
 
