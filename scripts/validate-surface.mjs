@@ -114,6 +114,8 @@ const docDriftChecks = [
       "url_pattern: /tools/<lane>/<slug>",
       "NFT Tool Pass holders only (planned; today: free)",
       "ERC-8004 agent #1183",
+      "ERC-8004 agent #54569",
+      "Surface A ERC-8004 agent #54569",
       "NOT registered to ERC-8004 agent",
       "NOT discoverable on x402 Bazaar",
     ],
