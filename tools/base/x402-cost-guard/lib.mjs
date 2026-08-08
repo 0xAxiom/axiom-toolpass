@@ -186,6 +186,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
 function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }) {
   const reasons = [];
   const uniqueRecipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
+  const uniqueResourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   if (requirements.length === 0) reasons.push("no payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (cheapestCompatible?.usdc != null && cheapestCompatible.usdc > maxUsdc) reasons.push("cheapest compatible requirement exceeds maxUsdc");
@@ -193,6 +194,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
   if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
+  if (uniqueResourceHosts.length > 1) reasons.push("multiple resource hosts were present");
 
   const nextStep = decision === "allow"
     ? "safe_to_prepare_payment_outside_this_tool"
@@ -233,6 +235,7 @@ export function guardX402Cost(input = {}) {
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
   const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
+  const resourceHostDrift = resourceHosts.length > 1;
 
   const warnings = [];
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
@@ -243,12 +246,12 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
   if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
-  if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
+  if (resourceHostDrift) warnings.push("multiple resource hosts were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !resourceHostDrift) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements });
