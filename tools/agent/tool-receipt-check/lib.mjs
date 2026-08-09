@@ -200,6 +200,30 @@ function canonicalHexProblems({ manifestHash, onChain }) {
   return problems;
 }
 
+export function canonicalEndpointProblems({ endpoint, slug }) {
+  const problems = [];
+  if (!endpoint) {
+    problems.push("manifest has no callable endpoint");
+    return problems;
+  }
+  let url;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    problems.push("manifest endpoint is not a valid URL");
+    return problems;
+  }
+  if (url.protocol !== "https:") problems.push("manifest endpoint must use https://");
+  if (url.origin !== CLAWBOTS_ORIGIN) problems.push("manifest endpoint must use the canonical clawbots.org origin");
+  if (url.search || url.hash) problems.push("manifest endpoint must not include query or fragment data");
+  if (slug && url.pathname !== `/api/tools/${slug}`) {
+    problems.push("manifest endpoint path does not match /api/tools/<slug>");
+  } else if (!slug && !url.pathname.startsWith("/api/tools/")) {
+    problems.push("manifest endpoint path must live under /api/tools/");
+  }
+  return problems;
+}
+
 function extractRequirements(status, headers, json) {
   const headerPayload = headers.get("x-payment-required") || headers.get("x-402-payment-required");
   const headerJson = parseJsonSafe(headerPayload);
@@ -289,6 +313,7 @@ export async function checkToolReceipt(input = {}) {
   const problems = [];
   if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
   problems.push(...canonicalHexProblems({ manifestHash, onChain }));
+  problems.push(...canonicalEndpointProblems({ endpoint, slug }));
   if (!manifestCreator) problems.push("manifest has no creator address to compare against the ToolRegistry creator");
   if (toolId && !onChain) problems.push("toolId has no registry config");
   if (onChain && !metadataMatches) problems.push("on-chain metadataURI differs from checked manifest URL");
@@ -331,6 +356,7 @@ export async function checkToolReceipt(input = {}) {
       predicateCall: onChain?.accessPredicate ? "getCollections(uint256)" : "not attempted; no access predicate",
       manifestBytes: manifestFetch.bytes,
       toolPassCollection: TOOL_PASS_COLLECTION,
+      endpointCanonical: canonicalEndpointProblems({ endpoint, slug }).length === 0,
     },
   };
 }
