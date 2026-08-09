@@ -227,6 +227,30 @@ if (fs.existsSync(howToPath)) {
   }
 }
 
+// tool-receipt-check is itself a buyer-facing trust primitive. Keep its strict
+// verification ladder visible in the machine-readable output schema so callers
+// do not lose canonical URL/text, endpoint, or creator-authority evidence at the
+// route boundary when Zod parses handler output.
+const receiptRoutePath = path.join(ROOT, "tools/agent/tool-receipt-check/route.mjs");
+const receiptLibPath = path.join(ROOT, "tools/agent/tool-receipt-check/lib.mjs");
+if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
+  const route = fs.readFileSync(receiptRoutePath, "utf8");
+  const lib = fs.readFileSync(receiptLibPath, "utf8");
+  for (const field of ["manifestUrlCanonical", "manifestTextCanonical", "endpointCanonical", "creatorAuthoritative"]) {
+    if (!route.includes(`${field}: z.boolean()`)) {
+      violations.push(`tools/agent/tool-receipt-check/route.mjs: output schema must preserve evidence.${field}`);
+    }
+    if (!lib.includes(field)) {
+      violations.push(`tools/agent/tool-receipt-check/lib.mjs: checker must emit evidence.${field}`);
+    }
+  }
+  for (const guard of ["redirect: \"manual\"", "MAX_MANIFEST_BYTES", "manifest contains UTF-8 BOM", "manifest is not NFC-normalized", "manifest creatorAddress differs from on-chain ToolRegistry creator"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/agent/tool-receipt-check/lib.mjs: strict receipt guard missing ${JSON.stringify(guard)}`);
+    }
+  }
+}
+
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
 // Tool Pass payment/auth examples should route through managed providers, Bankr,
 // or SIWE holder proofs. Keep this source-repo guard aligned with the website
