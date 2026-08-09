@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 const NEAR_EXPIRY_MS = 60_000;
+const SUPPORTED_SCHEME = "exact";
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -147,16 +148,18 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
 
   const networkCompatible = network === preferredNetworkNorm;
   const assetCompatible = !assetNorm || assetNorm === preferredAssetNorm;
+  const schemeCompatible = String(req.scheme ?? req.type ?? "").toLowerCase() === SUPPORTED_SCHEME;
   const payToPresent = Boolean(payTo);
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
   const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
   const recipientCompatible = !expectedPayToNorm || String(payTo || "").toLowerCase() === expectedPayToNorm;
-  const compatible = networkCompatible && assetCompatible && amountValid && recipientCompatible && (allowMissingPayTo || payToPresent) && expired !== true;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && recipientCompatible && (allowMissingPayTo || payToPresent) && expired !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
   if (!assetCompatible) warnings.push("asset mismatch");
+  if (!schemeCompatible) warnings.push("unsupported x402 scheme");
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
   if (!recipientCompatible) warnings.push("payTo recipient mismatch");
@@ -245,6 +248,7 @@ export function guardX402Cost(input = {}) {
 
   const warnings = [];
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
+  if (requirements.some(r => r.warnings.includes("unsupported x402 scheme"))) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
   if (requirements.some(r => r.recipientCompatible === false)) warnings.push("one or more requirements do not match expectedPayTo");

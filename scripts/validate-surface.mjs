@@ -312,6 +312,48 @@ for (const lane of fs.readdirSync(TOOLS)) {
 const totalTools = seenSlugs.size;
 console.log(`✓ scanned ${totalTools} tool${totalTools === 1 ? "" : "s"} across ${declaredLanes.size} lane${declaredLanes.size === 1 ? "" : "s"}`);
 
+// Creator-side deploy metadata guard. ERC-8257/x402 deploy helpers can shell out
+// during Vercel setup; package names and example env variable names must stay in
+// conservative character sets before any downstream template or helper treats
+// them as command arguments. This protects this repo's own deploy metadata and
+// gives future tool-template imports a fail-closed check before invitation.
+const packageJsonPath = path.join(ROOT, "package.json");
+if (fs.existsSync(packageJsonPath)) {
+  let pkg = null;
+  try {
+    pkg = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+  } catch (err) {
+    violations.push(`package.json: invalid JSON: ${err.message}`);
+  }
+  if (pkg) {
+    const packageName = pkg.name;
+    const safePackageName = /^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|[a-z0-9][a-z0-9._-]*)$/;
+    if (typeof packageName !== "string" || !safePackageName.test(packageName)) {
+      violations.push("package.json: package name must be npm-safe lowercase ASCII before deploy helpers may shell out");
+    }
+    if (/[`$\\!;&|><(){}[\]*?~\s]/.test(packageName ?? "")) {
+      violations.push("package.json: package name contains shell metacharacters or whitespace forbidden for deploy metadata");
+    }
+  }
+}
+
+for (const fileName of fs.readdirSync(ROOT)) {
+  if (!/^\.env(?:\.[A-Za-z0-9_-]+)*\.example$/.test(fileName)) continue;
+  const envExamplePath = path.join(ROOT, fileName);
+  const text = fs.readFileSync(envExamplePath, "utf8");
+  for (const [idx, rawLine] of text.split("\n").entries()) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const key = line.split("=", 1)[0]?.trim();
+    if (!/^[A-Z_][A-Z0-9_]*$/.test(key)) {
+      violations.push(`${fileName}:${idx + 1}: env example key must be uppercase shell-safe ASCII`);
+    }
+    if (/[`$\\!;&|><(){}[\]*?~\s-]/.test(key ?? "")) {
+      violations.push(`${fileName}:${idx + 1}: env example key contains shell metacharacters, whitespace, or hyphens forbidden for deploy metadata`);
+    }
+  }
+}
+
 if (violations.length === 0) {
   console.log("✓ surface validation passed");
   process.exit(0);

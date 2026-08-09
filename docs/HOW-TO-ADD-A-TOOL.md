@@ -71,11 +71,21 @@ npm run validate    # checks shape, slug uniqueness, lane match, no surface.yaml
 npm run list        # shows all tools across all lanes — confirm yours is there
 ```
 
-### 6. Open PR against `axiom-toolpass` main
+### 6. Check deploy metadata before any template publish
+
+Creator-side deploy helpers and upstream ERC-8257/x402 templates may shell out during Vercel setup. Treat local metadata as hostile until validation says otherwise:
+
+- Keep `package.json.name` in npm-safe lowercase ASCII only. No whitespace or shell metacharacters.
+- Keep `.env*.example` variable names uppercase ASCII with underscores only. No hyphens, whitespace, command substitution, or shell metacharacters.
+- Never copy untrusted package names or env-example keys into a shell command without argv-style escaping or an allowlist.
+
+`npm run validate` enforces these constraints for this repo before a website submodule bump or deploy.
+
+### 7. Open PR against `axiom-toolpass` main
 
 CI runs the validators. Once merged, the website's prebuild picks up the submodule bump and generates the route automatically on next deploy.
 
-### 7. Verify after deploy
+### 8. Verify after deploy
 
 Use the generated aggregate manifest to get the real method and body; tools are not all POST routes.
 
