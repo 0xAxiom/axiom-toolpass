@@ -355,8 +355,11 @@ export async function checkToolReceipt(input = {}) {
       registryCall: toolId ? "getToolConfig(uint256)" : "not attempted; no toolId supplied or present in manifest",
       predicateCall: onChain?.accessPredicate ? "getCollections(uint256)" : "not attempted; no access predicate",
       manifestBytes: manifestFetch.bytes,
+      manifestUrlCanonical: true,
+      manifestTextCanonical: true,
       toolPassCollection: TOOL_PASS_COLLECTION,
       endpointCanonical: canonicalEndpointProblems({ endpoint, slug }).length === 0,
+      creatorAuthoritative: Boolean(onChain && manifestCreator && creatorMatchesOnChain),
     },
   };
 }
