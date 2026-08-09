@@ -77,7 +77,11 @@ const outputsZod = z.object({
     registryCall: z.string(),
     predicateCall: z.string(),
     manifestBytes: z.number().int(),
+    manifestUrlCanonical: z.boolean(),
+    manifestTextCanonical: z.boolean(),
     toolPassCollection: z.string(),
+    endpointCanonical: z.boolean(),
+    creatorAuthoritative: z.boolean(),
   }),
 });
 
@@ -141,7 +145,7 @@ export const tool = {
       manifest: { type: "object", description: "Live manifest status, SDK validity, and computed hash." },
       onChain: { type: ["object", "null"], description: "Base ToolRegistry config and equality checks, if a toolId was available." },
       endpointProbe: { type: "object", description: "Unauthenticated POST {} probe summary." },
-      evidence: { type: "object", description: "RPCs, registry calls, and bytes used for the receipt." },
+      evidence: { type: "object", description: "RPCs, registry calls, canonical URL/text checks, endpoint canonicality, creator authority, and bytes used for the receipt." },
     },
     required: ["slug", "manifestUrl", "endpoint", "chain", "registry", "fetchedAt", "verdict", "problems", "manifest", "onChain", "endpointProbe", "evidence"],
   },
