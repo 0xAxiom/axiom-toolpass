@@ -6,7 +6,7 @@ domain: www.clawbots.org
 url_pattern: /api/tools/<slug>
 gating: paid-or-pass          # x402 paid calls with Tool Pass holder bypass
 x402_market: false            # not Bazaar-listed; x402 pricing is exposed via /api/manifest
-erc8004_agent: null           # not bound to the Surface A ERC-8004 agent #54569
+erc8004_agent: null           # Surface B is not bound to a Surface A ERC-8004 agent
 mcp_registry: false           # not published to MCP Registry
 smithery: false
 

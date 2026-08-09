@@ -114,6 +114,8 @@ const docDriftChecks = [
       "url_pattern: /tools/<lane>/<slug>",
       "NFT Tool Pass holders only (planned; today: free)",
       "ERC-8004 agent #1183",
+      "ERC-8004 agent #54569",
+      "Surface A ERC-8004 agent #54569",
       "NOT registered to ERC-8004 agent",
       "NOT discoverable on x402 Bazaar",
     ],
@@ -249,6 +251,36 @@ for (const relativePath of [
   for (const phrase of rawKeyDocPhrases) {
     if (text.includes(phrase)) {
       violations.push(`${relativePath}: raw/private-key-shaped auth example is forbidden: ${JSON.stringify(phrase)}`);
+    }
+  }
+}
+
+// Tool-local first-use docs drift guard. Per-tool READMEs and STATUS files are
+// often copied into operator notes, so stale preview URLs or pre-registration
+// claims there can misroute agents even when the aggregate catalog is correct.
+const toolLocalDocForbidden = [
+  "axiom-tools-hazel.vercel.app",
+  "/api/axiom-whale-alerts",
+  "threshold_usd",
+  "x-pass-holder",
+  "Pending: on-chain toolId registration",
+  "toolId currently null",
+];
+for (const lane of fs.readdirSync(TOOLS)) {
+  const lanePath = path.join(TOOLS, lane);
+  if (!fs.statSync(lanePath).isDirectory()) continue;
+  for (const slug of fs.readdirSync(lanePath)) {
+    const slugPath = path.join(lanePath, slug);
+    if (!fs.statSync(slugPath).isDirectory()) continue;
+    for (const docName of ["README.md", "STATUS.md"]) {
+      const filePath = path.join(slugPath, docName);
+      if (!fs.existsSync(filePath)) continue;
+      const text = fs.readFileSync(filePath, "utf8");
+      for (const phrase of toolLocalDocForbidden) {
+        if (text.includes(phrase)) {
+          violations.push(`${path.relative(ROOT, filePath)}: stale tool-local first-use docs phrase still present: ${JSON.stringify(phrase)}`);
+        }
+      }
     }
   }
 }
