@@ -99,8 +99,8 @@ export async function handler({ tier }) {
       ...base,
       _tier: "free",
       _upgrade: {
-        method: "Authorization: SIWE",
-        hint: "Send `Authorization: SIWE <message>.<signature>` from a wallet holding ≥1 AXIOM Tool Pass for recent burn history. The bare `x-pass-holder` header is deprecated and will be removed in 4 weeks.",
+        method: "x402 or Tool Pass SIWE",
+        hint: "Premium recentBurns unlock with either the paid x402 challenge advertised in /api/manifest (Base eip155:8453, maxAmountRequired 5000) or `Authorization: SIWE <base64url(message)>.<0xsignature>` from a wallet holding an AXIOM Tool Pass. Do not use deprecated holder-only shortcut headers.",
         x402: ENDPOINT,
       },
     };
