@@ -162,6 +162,8 @@ const docDriftChecks = [
       "ERC-8004 agent #1183",
       "ERC-8004 agent #54569",
       "NOT in x402 public market",
+      "Surface B is for NFT Tool Pass holders",
+      "Agent-flavored (free read)",
     ],
   },
 ];
