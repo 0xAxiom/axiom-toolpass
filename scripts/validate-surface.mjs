@@ -278,7 +278,7 @@ if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
 const costGuardLibPath = path.join(ROOT, "tools/base/x402-cost-guard/lib.mjs");
 if (fs.existsSync(costGuardLibPath)) {
   const lib = fs.readFileSync(costGuardLibPath, "utf8");
-  for (const guard of ["findResponseIntegrityInRequirements", "responseIntegrityMetadata", "signatureSchemes", "registrationUrl", "tags", "web-bot-auth", "agent-browser-auth"]) {
+  for (const guard of ["findResponseIntegrityInRequirements", "responseIntegrityMetadata", "signatureSchemes", "registrationUrl", "signatureInput", "signature", "contentDigest", "tags", "web-bot-auth", "agent-browser-auth"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
     }
