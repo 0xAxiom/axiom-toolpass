@@ -157,10 +157,12 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const schemeCompatible = String(req.scheme ?? req.type ?? "").toLowerCase() === SUPPORTED_SCHEME;
   const payToPresent = Boolean(payTo);
   const payToMatchesExpected = !expectedPayToNorm || payToNorm === expectedPayToNorm;
+  const resourceHost = hostnameFromResource(req.resource);
+  const resourceBound = Boolean(resourceHost);
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
   const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && (allowMissingPayTo || payToPresent) && payToMatchesExpected && expired !== true;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && resourceBound && (allowMissingPayTo || payToPresent) && payToMatchesExpected && expired !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -169,7 +171,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
   if (!payToMatchesExpected) warnings.push("payTo recipient does not match expectedPayTo");
-  if (req.resource && hostnameFromResource(req.resource) == null) warnings.push("unparseable resource URL");
+  if (req.resource && resourceHost == null) warnings.push("unparseable resource URL");
+  if (!resourceBound) warnings.push("missing resource host binding");
   if (!expiryValid) warnings.push("unparseable expiry");
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
@@ -183,7 +186,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
     usdc,
     resource: req.resource ?? null,
-    resourceHost: hostnameFromResource(req.resource),
+    resourceHost,
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -257,6 +260,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.warnings.includes("unsupported x402 scheme"))) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
+  if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");

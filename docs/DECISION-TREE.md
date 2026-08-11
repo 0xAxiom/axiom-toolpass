@@ -35,7 +35,8 @@ NEW TOOL
                               │ MCP Registry listed.   │ │              → tools/axiom/│
                               │ Smithery listed.       │ │ Generic Base util          │
                               └────────────────────────┘ │              → tools/base/ │
-                                                         │ Agent-flavored (free read) │
+                                                         │ Agent-flavored receipts,   │
+                                                         │ paid or free by manifest   │
                                                          │              → tools/agent/│
                                                          │ Bankr-signals derived      │
                                                          │              → tools/bankr/│
@@ -53,7 +54,7 @@ NEW TOOL
 ## Common mistakes (with how to spot them)
 
 - **"It's a library AND an endpoint."** No it isn't. If it's importable, it's a library. If it returns JSON over HTTP and someone pays, it's an endpoint. Pick one. Duplicating the same logic in both is the conflation we're trying to kill.
-- **"Both surfaces feel right."** They don't. Surface A is for the broad agent-economy market (Bazaar, agentic.market crawlers). Surface B is for NFT Tool Pass holders. If you're not sure which, ask: "is this for the public x402 ecosystem, or for our NFT-gated audience?"
+- **"Both surfaces feel right."** They don't. Surface A is for broad agent-economy distribution (Bazaar, agentic.market crawlers, MCP Registry / Smithery). Surface B is for the Tool Pass revenue catalog: any agent can use the x402 paid path, and Tool Pass holders can bypass with SIWE where eligible. If you're not sure which, ask: "is this for broad public agent-economy distribution, or for the clawbots.org Tool Pass catalog?"
 - **"Let me put it in a new repo."** No. We have exactly 4 repos in this category and that's the limit:
   - `axiom-agentic-tools` — Surface A endpoints
   - `axiom-toolpass` — Surface B endpoints
