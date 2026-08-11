@@ -24,47 +24,78 @@ function parseMaybeJson(value) {
   return trimmed;
 }
 
+function stringList(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (value == null) return [];
+  return [String(value)].filter(Boolean);
+}
+
 function findResponseIntegrityMetadata(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidates = [
     value.responseIntegrity,
     value.response_integrity,
+    value.responseIntegrityMetadata,
+    value.response_integrity_metadata,
     value.extensions?.responseIntegrity,
     value.extensions?.["response-integrity"],
     value.extensions?.["http-message-signatures"],
     value.x402?.responseIntegrity,
+    value.x402?.responseIntegrityMetadata,
     value.x402?.extensions?.["http-message-signatures"],
   ].filter(Boolean);
-  const directFields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+  const integrityFields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth", "tags"];
+  const directFields = integrityFields
     .filter(field => Object.prototype.hasOwnProperty.call(value, field));
   const raw = candidates[0] ?? (directFields.length ? value : null);
   if (!raw || typeof raw !== "object") return null;
-  const fields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+  const fields = integrityFields
     .filter(field => Object.prototype.hasOwnProperty.call(raw, field) || Object.prototype.hasOwnProperty.call(value, field));
   const standard = String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures");
   const signatureSchemes = raw.signatureSchemes ?? value.signatureSchemes ?? null;
+  const tags = raw.tags ?? value.tags ?? null;
   return {
     present: true,
     standard,
     fields,
     registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
-    signatureSchemes: Array.isArray(signatureSchemes) ? signatureSchemes.map(String) : signatureSchemes == null ? [] : [String(signatureSchemes)],
+    signatureSchemes: stringList(signatureSchemes),
+    tags: stringList(tags),
     advisory: "preserve and validate advertised response-integrity metadata before trusting a signed payment response",
   };
 }
 
+function findResponseIntegrityInRequirements(requirements) {
+  if (!Array.isArray(requirements)) return null;
+  for (const requirement of requirements) {
+    const found = findResponseIntegrityMetadata(requirement);
+    if (found) return found;
+  }
+  return null;
+}
+
 function extractAccepts(input) {
   if (Array.isArray(input.accepts)) {
-    return { accepts: input.accepts, source: "accepts", responseIntegrity: findResponseIntegrityMetadata(input) };
+    return {
+      accepts: input.accepts,
+      source: "accepts",
+      responseIntegrity: findResponseIntegrityMetadata(input) ?? findResponseIntegrityInRequirements(input.accepts),
+    };
   }
   const parsed = parseMaybeJson(input.envelope);
+  if (Array.isArray(parsed)) {
+    return {
+      accepts: parsed,
+      source: "envelope[]",
+      responseIntegrity: findResponseIntegrityMetadata(input) ?? findResponseIntegrityInRequirements(parsed),
+    };
+  }
   const responseIntegrity = findResponseIntegrityMetadata(parsed) ?? findResponseIntegrityMetadata(input);
-  if (Array.isArray(parsed)) return { accepts: parsed, source: "envelope[]", responseIntegrity };
   if (parsed && typeof parsed === "object") {
-    if (Array.isArray(parsed.accepts)) return { accepts: parsed.accepts, source: "envelope.accepts", responseIntegrity };
-    if (Array.isArray(parsed.paymentRequirements)) return { accepts: parsed.paymentRequirements, source: "envelope.paymentRequirements", responseIntegrity };
-    if (Array.isArray(parsed.requirements)) return { accepts: parsed.requirements, source: "envelope.requirements", responseIntegrity };
-    if (Array.isArray(parsed.x402?.paymentRequirements)) return { accepts: parsed.x402.paymentRequirements, source: "envelope.x402.paymentRequirements", responseIntegrity };
+    if (Array.isArray(parsed.accepts)) return { accepts: parsed.accepts, source: "envelope.accepts", responseIntegrity: responseIntegrity ?? findResponseIntegrityInRequirements(parsed.accepts) };
+    if (Array.isArray(parsed.paymentRequirements)) return { accepts: parsed.paymentRequirements, source: "envelope.paymentRequirements", responseIntegrity: responseIntegrity ?? findResponseIntegrityInRequirements(parsed.paymentRequirements) };
+    if (Array.isArray(parsed.requirements)) return { accepts: parsed.requirements, source: "envelope.requirements", responseIntegrity: responseIntegrity ?? findResponseIntegrityInRequirements(parsed.requirements) };
+    if (Array.isArray(parsed.x402?.paymentRequirements)) return { accepts: parsed.x402.paymentRequirements, source: "envelope.x402.paymentRequirements", responseIntegrity: responseIntegrity ?? findResponseIntegrityInRequirements(parsed.x402.paymentRequirements) };
   }
   return { accepts: [], source: "none", responseIntegrity };
 }

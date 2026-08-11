@@ -272,6 +272,19 @@ if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
   }
 }
 
+// x402-cost-guard is the buyer-side before-signing primitive. Keep response-
+// integrity hints machine-readable even when callers pass only accepts[] rows
+// copied from an envelope or facilitator response.
+const costGuardLibPath = path.join(ROOT, "tools/base/x402-cost-guard/lib.mjs");
+if (fs.existsSync(costGuardLibPath)) {
+  const lib = fs.readFileSync(costGuardLibPath, "utf8");
+  for (const guard of ["findResponseIntegrityInRequirements", "responseIntegrityMetadata", "signatureSchemes", "registrationUrl", "tags", "web-bot-auth", "agent-browser-auth"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
+    }
+  }
+}
+
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
 // Tool Pass payment/auth examples should route through managed providers, Bankr,
 // or SIWE holder proofs. Keep this source-repo guard aligned with the website
