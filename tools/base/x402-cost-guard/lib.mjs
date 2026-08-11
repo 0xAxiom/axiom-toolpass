@@ -44,7 +44,7 @@ function findResponseIntegrityMetadata(value) {
     value.x402?.responseIntegrityMetadata,
     value.x402?.extensions?.["http-message-signatures"],
   ].filter(Boolean);
-  const integrityFields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth", "tags"];
+  const integrityFields = ["registrationUrl", "signatureSchemes", "signatureInput", "signature", "contentDigest", "web-bot-auth", "agent-browser-auth", "tags"];
   const directFields = integrityFields
     .filter(field => Object.prototype.hasOwnProperty.call(value, field));
   const raw = candidates[0] ?? (directFields.length ? value : null);
@@ -61,6 +61,9 @@ function findResponseIntegrityMetadata(value) {
     registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
     signatureSchemes: stringList(signatureSchemes),
     tags: stringList(tags),
+    hasSignatureInput: Boolean(raw.signatureInput ?? value.signatureInput),
+    hasSignature: Boolean(raw.signature ?? value.signature),
+    hasContentDigest: Boolean(raw.contentDigest ?? value.contentDigest),
     advisory: "preserve and validate advertised response-integrity metadata before trusting a signed payment response",
   };
 }
@@ -301,6 +304,8 @@ export function guardX402Cost(input = {}) {
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
+  if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
+  if (responseIntegrity?.present && responseIntegrity.signatureSchemes.length === 0) warnings.push("response-integrity metadata omits signatureSchemes");
 
   let decision = "deny";
   if (cheapestCompatible && cheapestUsdc <= maxUsdc && !resourceHostDrift) decision = "allow";
