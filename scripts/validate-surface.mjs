@@ -296,6 +296,9 @@ if (fs.existsSync(preflightLibPath)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: DNS-aware private-host guard missing ${JSON.stringify(guard)}`);
     }
   }
+  if (/return\s+\/[^/]*x-pass-holder/.test(lib)) {
+    violations.push("tools/base/x402-preflight/lib.mjs: deprecated x-pass-holder must not be treated as current Tool Pass auth evidence");
+  }
 }
 
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
