@@ -152,7 +152,9 @@ function normalizeRequirement(req) {
 function inferToolPass(json, headers) {
   const text = JSON.stringify(json || {}).toLowerCase();
   const auth = pickHeader(headers, "www-authenticate") || "";
-  return /tool pass|tool-pass|x-pass-holder|eip-3009|siwe|erc721ownerpredicate/.test(`${text} ${auth}`.toLowerCase());
+  // Only current auth surfaces count as Tool Pass evidence. Deprecated holder
+  // shortcut headers should not make a target look holder-bypass compatible.
+  return /tool pass|tool-pass|eip-3009|siwe|erc721ownerpredicate/.test(`${text} ${auth}`.toLowerCase());
 }
 
 function amountToUsdc(amount) {
