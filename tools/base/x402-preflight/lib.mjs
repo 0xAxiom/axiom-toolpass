@@ -7,11 +7,56 @@
  * GET/POST probe.
  */
 
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
+
 const DEFAULT_TIMEOUT_MS = 8_000;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
 
-function assertSafeUrl(rawUrl) {
+function failSafeUrl(message, code) {
+  const e = new Error(message);
+  e.httpStatus = 400;
+  e.code = code;
+  throw e;
+}
+
+function stripIpv6Brackets(address) {
+  return String(address || "").replace(/^\[|\]$/g, "").toLowerCase();
+}
+
+function isUnsafeResolvedAddress(address) {
+  const value = stripIpv6Brackets(address);
+  const version = isIP(value);
+  if (version === 4) {
+    const parts = value.split(".").map(Number);
+    const [a, b] = parts;
+    return a === 0
+      || a === 10
+      || a === 127
+      || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127)
+      || a >= 224;
+  }
+  if (version === 6) {
+    return value === "::1"
+      || value === "::"
+      || value.startsWith("fc")
+      || value.startsWith("fd")
+      || value.startsWith("fe80:")
+      || value.startsWith("ff")
+      || value.startsWith("::ffff:10.")
+      || value.startsWith("::ffff:127.")
+      || value.startsWith("::ffff:169.254.")
+      || value.startsWith("::ffff:192.168.")
+      || /^::ffff:172\.(1[6-9]|2\d|3[0-1])\./.test(value);
+  }
+  return true;
+}
+
+async function assertSafeUrl(rawUrl) {
   let url;
   try {
     url = new URL(rawUrl);
@@ -23,27 +68,32 @@ function assertSafeUrl(rawUrl) {
   }
 
   if (url.protocol !== "https:") {
-    const e = new Error("url must use https://");
-    e.httpStatus = 400;
-    e.code = "https_required";
-    throw e;
+    failSafeUrl("url must use https://", "https_required");
   }
 
   const host = url.hostname.toLowerCase();
   if (!host || PRIVATE_HOST_RE.test(host)) {
-    const e = new Error("private, localhost, and link-local hosts are not allowed");
-    e.httpStatus = 400;
-    e.code = "unsafe_host";
-    throw e;
+    failSafeUrl("private, localhost, and link-local hosts are not allowed", "unsafe_host");
   }
 
   // Numeric public IP literals are blocked too. This keeps the probe on named
   // public services and avoids easy SSRF pivots through obscure address forms.
   if (IP_LITERAL_RE.test(host)) {
-    const e = new Error("IP literal hosts are not allowed; use a public DNS name");
+    failSafeUrl("IP literal hosts are not allowed; use a public DNS name", "ip_literal_not_allowed");
+  }
+
+  let records;
+  try {
+    records = await dnsLookup(host, { all: true, verbatim: false });
+  } catch (err) {
+    const e = new Error(`DNS lookup failed for host: ${err.message}`);
     e.httpStatus = 400;
-    e.code = "ip_literal_not_allowed";
+    e.code = "dns_lookup_failed";
     throw e;
+  }
+  const unsafe = records.find(record => isUnsafeResolvedAddress(record.address));
+  if (unsafe) {
+    failSafeUrl("host resolves to a private, loopback, link-local, multicast, or reserved address", "unsafe_resolved_host");
   }
 
   url.username = "";
@@ -118,7 +168,7 @@ function amountToUsdc(amount) {
 }
 
 export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
-  const url = assertSafeUrl(rawUrl);
+  const url = await assertSafeUrl(rawUrl);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const started = Date.now();

@@ -285,6 +285,19 @@ if (fs.existsSync(costGuardLibPath)) {
   }
 }
 
+// x402-preflight fetches caller-supplied URLs. Lexical localhost/IP checks are
+// not enough: a public-looking hostname can resolve into private, loopback, or
+// reserved space. Keep the DNS-aware SSRF guard in place before fetch().
+const preflightLibPath = path.join(ROOT, "tools/base/x402-preflight/lib.mjs");
+if (fs.existsSync(preflightLibPath)) {
+  const lib = fs.readFileSync(preflightLibPath, "utf8");
+  for (const guard of ["node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "unsafe_resolved_host", "await assertSafeUrl(rawUrl)"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/base/x402-preflight/lib.mjs: DNS-aware private-host guard missing ${JSON.stringify(guard)}`);
+    }
+  }
+}
+
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
 // Tool Pass payment/auth examples should route through managed providers, Bankr,
 // or SIWE holder proofs. Keep this source-repo guard aligned with the website
