@@ -230,6 +230,16 @@ if (fs.existsSync(readmePath)) {
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
     violations.push("README.md: x402 first-use docs must name maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
   }
+  const readmeStreamingSentinels = [
+    "Current Tool Pass tools return final JSON",
+    "streaming: \"ndjson\"",
+    "validate each chunk",
+    "await x402 settlement",
+    "First byte is not the receipt",
+  ];
+  if (readmeStreamingSentinels.some(sentinel => !readme.includes(sentinel))) {
+    violations.push("README.md: streaming docs must say current tools return final JSON and future NDJSON streams require chunk validation plus awaited settlement/reporting side effects");
+  }
 }
 
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
@@ -238,6 +248,16 @@ if (fs.existsSync(howToPath)) {
   if (!howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes")) {
     violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and EIP-3009 validAfter clock-skew handling");
   }
+  const howToStreamingSentinels = [
+    "Surface B tools currently return final JSON responses",
+    "streaming: false | \"ndjson\"",
+    "validate every chunk before sending it",
+    "First byte is not completion",
+    "awaited economic side effects",
+  ];
+  if (howToStreamingSentinels.some(sentinel => !howTo.includes(sentinel))) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: streaming guidance must keep current tools final-JSON and require explicit NDJSON schemas, per-chunk validation, and awaited economic side effects before completion");
+  }
 }
 
 const architecturePath = path.join(ROOT, "docs/ARCHITECTURE.md");
@@ -245,6 +265,16 @@ if (fs.existsSync(architecturePath)) {
   const architecture = fs.readFileSync(architecturePath, "utf8");
   if (!architecture.includes("managed wallet/provider") || !architecture.includes("maximum spend ceiling") || !architecture.includes("maxAmountRequired") || !architecture.includes("payTo") || !architecture.includes("resource") || !architecture.includes("response-integrity") || !architecture.includes("validAfter") || !architecture.includes("raw-private-key-shaped examples")) {
     violations.push("docs/ARCHITECTURE.md: payment architecture must preserve buyer custody boundaries, spend caps, requirement binding, response-integrity metadata, and validAfter handling");
+  }
+  const architectureStreamingSentinels = [
+    "Surface B is final-JSON by default",
+    "streaming: \"ndjson\"",
+    "every NDJSON chunk must have a declared schema",
+    "payment boundary moves to stream completion",
+    "awaited after the final chunk",
+  ];
+  if (architectureStreamingSentinels.some(sentinel => !architecture.includes(sentinel))) {
+    violations.push("docs/ARCHITECTURE.md: streaming architecture must declare final-JSON default and require explicit NDJSON schema validation plus completion-time settlement/reporting");
   }
 }
 

@@ -133,3 +133,7 @@ The full tool surface is available as an MCP server:
 - Server card: `https://www.clawbots.org/.well-known/mcp.json`
 - Streamable HTTP endpoint: `https://www.clawbots.org/api/mcp`
 - `tools/list` includes endpoint, per-tool manifest, ERC-8257 tool ID, x402 pricing, Tool Pass access metadata, and read-only annotations.
+
+### Streaming status
+
+Current Tool Pass tools return final JSON. They are not NDJSON streaming endpoints, even when a dependency or model provider can stream internally. Any future long-running tool must declare `streaming: "ndjson"`, publish chunk schemas in the generated catalog, validate each chunk before sending it, and await x402 settlement, Tool Pass usage reporting, attribution, and cache side effects after the final chunk. First byte is not the receipt; completion is the validated terminal chunk plus awaited economic side effects.
