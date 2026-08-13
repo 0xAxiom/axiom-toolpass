@@ -30,6 +30,14 @@ function stringList(value) {
   return [String(value)].filter(Boolean);
 }
 
+function pickIntegrityField(raw, parent, ...names) {
+  for (const name of names) {
+    if (raw && Object.prototype.hasOwnProperty.call(raw, name)) return raw[name];
+    if (parent && Object.prototype.hasOwnProperty.call(parent, name)) return parent[name];
+  }
+  return null;
+}
+
 function findResponseIntegrityMetadata(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidates = [
@@ -54,6 +62,15 @@ function findResponseIntegrityMetadata(value) {
   const standard = String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures");
   const signatureSchemes = raw.signatureSchemes ?? value.signatureSchemes ?? null;
   const tags = raw.tags ?? value.tags ?? null;
+  const signatureInput = pickIntegrityField(raw, value, "signatureInput", "signature-input");
+  const signature = pickIntegrityField(raw, value, "signature");
+  const contentDigest = pickIntegrityField(raw, value, "contentDigest", "content-digest");
+  const webBotAuth = pickIntegrityField(raw, value, "web-bot-auth", "webBotAuth");
+  const agentBrowserAuth = pickIntegrityField(raw, value, "agent-browser-auth", "agentBrowserAuth");
+  const missingProofFields = [];
+  if (!signatureInput) missingProofFields.push("signatureInput");
+  if (!signature) missingProofFields.push("signature");
+  if (!contentDigest) missingProofFields.push("contentDigest");
   return {
     present: true,
     standard,
@@ -61,9 +78,19 @@ function findResponseIntegrityMetadata(value) {
     registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
     signatureSchemes: stringList(signatureSchemes),
     tags: stringList(tags),
-    hasSignatureInput: Boolean(raw.signatureInput ?? value.signatureInput),
-    hasSignature: Boolean(raw.signature ?? value.signature),
-    hasContentDigest: Boolean(raw.contentDigest ?? value.contentDigest),
+    proof: {
+      signatureInput: signatureInput == null ? null : String(signatureInput),
+      signature: signature == null ? null : String(signature),
+      contentDigest: contentDigest == null ? null : String(contentDigest),
+    },
+    webBotAuth: webBotAuth == null ? null : String(webBotAuth),
+    agentBrowserAuth: agentBrowserAuth == null ? null : String(agentBrowserAuth),
+    hasSignatureInput: Boolean(signatureInput),
+    hasSignature: Boolean(signature),
+    hasContentDigest: Boolean(contentDigest),
+    hasWebBotAuth: Boolean(webBotAuth),
+    hasAgentBrowserAuth: Boolean(agentBrowserAuth),
+    missingProofFields,
     advisory: "preserve and validate advertised response-integrity metadata before trusting a signed payment response",
   };
 }
