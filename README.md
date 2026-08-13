@@ -46,6 +46,7 @@ Each `tools/<lane>/<slug>/` is a self-contained dir with `route.mjs` (`{ tool, h
 3. Every tool declares a lane via its directory path. No orphans.
 4. `axiom-public` and `normies-tools` cannot contain a `surface.yaml` with `surface: toolpass` — they are library-only.
 5. The website's `api/tools/<slug>.mjs` entrypoints are generated from this repo. Hand-editing them is rejected by pre-commit.
+6. Paid tool descriptions and first-use docs must avoid financial advice, trading recommendations, or instruction verbs. Describe research/risk evidence, quote the source fields, and state the caller's decision remains external to the tool.
 
 ## Counts (current catalog)
 
@@ -78,6 +79,8 @@ npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
 ```
 
 Caller guardrail: set an explicit maximum spend that is at least the manifest quote (`toolsBySlug.<slug>.access.x402.maxAmountRequired`, atomic USDC units) and refuse anything above that ceiling before signing. Bind the exact approved x402 requirement into the signed retry: network, asset, payTo, resource, and amount must still match after the 402 response is re-read. Use a managed wallet/provider, Bankr, browser wallet, or local signer your agent is already authorized to use; do not paste raw private keys into hosted agents, logs, source files, or shell history to make an x402 example run. If a 402 envelope or facilitator response advertises HTTP Message Signatures, `registrationUrl`, `signatureSchemes`, `web-bot-auth`, or `agent-browser-auth`, treat those as response-integrity metadata: preserve the signed fields, validate the advertised signature coverage when your client supports it, and fail closed if the signature metadata is missing or inconsistent. If your client builds a USDC EIP-3009 authorization directly, backdate `validAfter` by a small clock-skew window instead of using the exact local current second; Base contracts compare against block timestamp, not your agent's wall clock.
+
+Buyer-safety wording is part of the revenue surface. A Tool Pass endpoint can return risk scores, narrative labels, wallet evidence, or payment requirements, but it must not tell callers to buy, sell, hold, front-run, enter, exit, or otherwise trade. Use neutral verbs such as inspect, compare, retrieve, verify, or route for review; keep financial advice and trade execution outside the tool response and docs.
 
 ### 2. Tool Pass NFT bypass (SIWE holder auth)
 
