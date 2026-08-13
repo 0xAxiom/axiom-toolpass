@@ -213,8 +213,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const assetCompatible = !assetNorm || assetNorm === preferredAssetNorm;
   const schemeCompatible = String(req.scheme ?? req.type ?? "").toLowerCase() === SUPPORTED_SCHEME;
   const payToPresent = Boolean(payTo);
-  const payToCompatible = 
-  const resourceHostCompatible = 
+  const payToCompatible = !expectedPayToNorm || String(payTo || "").toLowerCase() === expectedPayToNorm;
+  const resourceHostCompatible = !expectedResourceHostNorm || resourceHost === expectedResourceHostNorm;
   const resourceBound = Boolean(resourceHost);
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
