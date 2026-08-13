@@ -135,3 +135,16 @@ Production tool endpoints are no longer all-free public routes. The live catalog
 The consumer contract is generated through the website surfaces: `/api/manifest`, `/tools`, `/tools.llms.txt`, `/skill.md`, `/.well-known/mcp.json`, `/api/mcp`, and per-tool `/.well-known/ai-tool/<slug>.json` manifests. Do not hand-maintain method, price, or Tool Pass examples here when the aggregate manifest already exposes the executable `call` shape.
 
 Buyer examples must preserve the custody boundary as part of the architecture. Paid x402 docs should point callers at managed wallet/provider, Bankr, browser-wallet, or local-signer paths the agent is already authorized to use, then require an explicit maximum spend ceiling, `maxAmountRequired` comparison, approved `network`/`asset`/`payTo`/`resource` binding, response-integrity metadata preservation, and EIP-3009 `validAfter` clock-skew handling before any payment proof is signed. Do not introduce raw-private-key-shaped examples into first-use docs just to make a snippet runnable.
+
+## Streaming and completion boundary
+
+Surface B is final-JSON by default. A handler may call an upstream that supports streaming, but the Tool Pass route is not considered a streaming endpoint unless its descriptor explicitly declares `streaming: "ndjson"` and the website wrapper knows how to expose that contract in `/api/manifest`, MCP metadata, `/tools.llms.txt`, and `/skill.md`.
+
+If streaming is introduced later, the payment boundary moves to stream completion, not first byte:
+
+- every NDJSON chunk must have a declared schema and be validated before it leaves the route;
+- provisional chunks must be labeled as provisional and must not be counted as final handler output;
+- priced x402 settlement, Tool Pass usage reporting, attribution logs, cache writes, and other side effects that matter must be awaited after the final chunk and before the serverless function exits;
+- failed or aborted streams must return a named terminal error record instead of looking like a successful partial response.
+
+Until those wrapper and catalog fields exist, new tools should keep `streaming: false` or omit the field and return one validated final JSON object.
