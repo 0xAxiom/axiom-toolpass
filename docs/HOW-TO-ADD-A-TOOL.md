@@ -45,6 +45,8 @@ export async function handler(input) {
 }
 ```
 
+Description and output wording are part of first-use safety. Paid tools may expose research evidence, risk labels, narrative state, or quote metadata, but they must not provide financial advice or trading recommendations. Avoid instruction verbs such as buy, sell, hold, front-run, enter, exit, ape, or accumulate. Prefer neutral caller verbs such as inspect, compare, retrieve, verify, or route for review, and state that any trading decision remains outside the Tool Pass response.
+
 ### 4. Write `tool.yaml`
 
 ```yaml
