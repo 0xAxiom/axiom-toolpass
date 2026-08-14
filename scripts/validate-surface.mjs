@@ -230,6 +230,14 @@ if (fs.existsSync(readmePath)) {
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
     violations.push("README.md: x402 first-use docs must name maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
   }
+  const readmeAdviceBoundarySentinels = [
+    "must not tell callers to buy, sell, hold, front-run, enter, exit",
+    "inspect, compare, retrieve, verify, or route for review",
+    "financial advice and trade execution outside the tool response and docs",
+  ];
+  if (readmeAdviceBoundarySentinels.some(sentinel => !readme.includes(sentinel))) {
+    violations.push("README.md: paid tool first-use docs must preserve the financial-advice boundary and use neutral research/review verbs");
+  }
   const readmeStreamingSentinels = [
     "Current Tool Pass tools return final JSON",
     "streaming: \"ndjson\"",
@@ -248,6 +256,14 @@ if (fs.existsSync(howToPath)) {
   if (!howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes")) {
     violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and EIP-3009 validAfter clock-skew handling");
   }
+  const howToAdviceBoundarySentinels = [
+    "must not provide financial advice or trading recommendations",
+    "buy, sell, hold, front-run, enter, exit, ape, or accumulate",
+    "trading decision remains outside the Tool Pass response",
+  ];
+  if (howToAdviceBoundarySentinels.some(sentinel => !howTo.includes(sentinel))) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: tool wording guidance must forbid financial advice/trading recommendations and require neutral caller verbs");
+  }
   const howToStreamingSentinels = [
     "Surface B tools currently return final JSON responses",
     "streaming: false | \"ndjson\"",
@@ -265,6 +281,14 @@ if (fs.existsSync(architecturePath)) {
   const architecture = fs.readFileSync(architecturePath, "utf8");
   if (!architecture.includes("managed wallet/provider") || !architecture.includes("maximum spend ceiling") || !architecture.includes("maxAmountRequired") || !architecture.includes("payTo") || !architecture.includes("resource") || !architecture.includes("response-integrity") || !architecture.includes("validAfter") || !architecture.includes("raw-private-key-shaped examples")) {
     violations.push("docs/ARCHITECTURE.md: payment architecture must preserve buyer custody boundaries, spend caps, requirement binding, response-integrity metadata, and validAfter handling");
+  }
+  const architectureAdviceBoundarySentinels = [
+    "Decision-support tools must also preserve the advice boundary",
+    "It must not sell instructions to buy, sell, hold, enter, exit, front-run, ape, or accumulate",
+    "research evidence for caller review, not as trading recommendations or financial advice",
+  ];
+  if (architectureAdviceBoundarySentinels.some(sentinel => !architecture.includes(sentinel))) {
+    violations.push("docs/ARCHITECTURE.md: payment architecture must distinguish paid evidence retrieval from financial advice or trade instructions");
   }
   const architectureStreamingSentinels = [
     "Surface B is final-JSON by default",

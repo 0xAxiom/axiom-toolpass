@@ -136,6 +136,8 @@ The consumer contract is generated through the website surfaces: `/api/manifest`
 
 Buyer examples must preserve the custody boundary as part of the architecture. Paid x402 docs should point callers at managed wallet/provider, Bankr, browser-wallet, or local-signer paths the agent is already authorized to use, then require an explicit maximum spend ceiling, `maxAmountRequired` comparison, approved `network`/`asset`/`payTo`/`resource` binding, response-integrity metadata preservation, and EIP-3009 `validAfter` clock-skew handling before any payment proof is signed. Do not introduce raw-private-key-shaped examples into first-use docs just to make a snippet runnable.
 
+Decision-support tools must also preserve the advice boundary. Surface B may sell bounded evidence retrieval: risk scores, source receipts, narrative state, wallet facts, ERC-8257 manifests, and x402 quotes. It must not sell instructions to buy, sell, hold, enter, exit, front-run, ape, or accumulate. Descriptors, examples, and handler-visible hints should frame outputs as research evidence for caller review, not as trading recommendations or financial advice.
+
 ## Streaming and completion boundary
 
 Surface B is final-JSON by default. A handler may call an upstream that supports streaming, but the Tool Pass route is not considered a streaming endpoint unless its descriptor explicitly declares `streaming: "ndjson"` and the website wrapper knows how to expose that contract in `/api/manifest`, MCP metadata, `/tools.llms.txt`, and `/skill.md`.
