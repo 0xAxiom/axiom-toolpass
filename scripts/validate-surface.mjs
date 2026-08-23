@@ -355,6 +355,26 @@ if (fs.existsSync(preflightLibPath)) {
   }
 }
 
+// Paid decision-support tools must sell evidence retrieval, not trade commands.
+// Keep manifest-bound descriptions from drifting into buy/sell/entry language
+// unless an operator intentionally plans a registered manifest hash update.
+const adviceBoundaryRouteChecks = [
+  {
+    file: "tools/bankr/launchpad-risk-scanner/route.mjs",
+    forbidden: ["Trading agents use this", "before entry"],
+  },
+];
+for (const check of adviceBoundaryRouteChecks) {
+  const filePath = path.join(ROOT, check.file);
+  if (!fs.existsSync(filePath)) continue;
+  const text = fs.readFileSync(filePath, "utf8");
+  for (const phrase of check.forbidden) {
+    if (text.includes(phrase)) {
+      violations.push(`${check.file}: paid decision-support descriptor must avoid advice-shaped phrase ${JSON.stringify(phrase)}`);
+    }
+  }
+}
+
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
 // Tool Pass payment/auth examples should route through managed providers, Bankr,
 // or SIWE holder proofs. Keep this source-repo guard aligned with the website
