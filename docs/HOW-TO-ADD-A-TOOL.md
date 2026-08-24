@@ -45,6 +45,8 @@ export async function handler(input) {
 }
 ```
 
+Keep runtime details out of tool code. `axiom-toolpass` modules must stay portable across the current Vercel adapter and future Cloudflare Workers or Express adapters. A future worker should be able to translate `fetch(request, env)` into the same wrapper contract without patching `tools/<lane>/<slug>/route.mjs`; an Express adapter should do the same from `(req, res)`. Do not import host-specific request/response helpers in tool modules, do not depend on background work after the HTTP response, and thread any environment/config through the adapter layer.
+
 Description and output wording are part of first-use safety. Paid tools may expose research evidence, risk labels, narrative state, or quote metadata, but they must not provide financial advice or trading recommendations. Avoid instruction verbs such as buy, sell, hold, front-run, enter, exit, ape, or accumulate. Prefer neutral caller verbs such as inspect, compare, retrieve, verify, or route for review, and state that any trading decision remains outside the Tool Pass response.
 
 ### 4. Write `tool.yaml`

@@ -4,6 +4,8 @@
 
 This repo is the single source of truth for every tool that lives on the Tool Pass surface. The website (`axiom/website`) consumes this repo as a git submodule and assembles HTTP routes at build time — no tool code is hand-written in the website anymore.
 
+The current production adapter is Vercel, but tool modules are not Vercel modules. `tools/<lane>/<slug>/route.mjs` exports portable `{ tool, handler }` logic so the same catalog can later sit behind Cloudflare Workers `fetch(request, env)` or an Express `(req, res)` adapter. Host adapters own HTTP, CORS, auth/payment, settlement, logging, caching, and awaited reporting side effects; tool modules own validated input to validated JSON output.
+
 ## The two surfaces
 
 | Surface | Domain | Repo | Posture |

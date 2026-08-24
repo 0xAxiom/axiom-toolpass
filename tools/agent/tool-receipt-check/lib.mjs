@@ -7,6 +7,8 @@
  * payment/status probe.
  */
 
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { computeManifestHash, validateManifest } from "@opensea/tool-sdk";
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 
@@ -41,6 +43,56 @@ function error(message, code, httpStatus = 400) {
 
 function normalizeAddress(value) {
   return typeof value === "string" ? value.toLowerCase() : null;
+}
+
+function stripIpv6Brackets(address) {
+  return String(address || "").replace(/^\[|\]$/g, "").toLowerCase();
+}
+
+export function isUnsafeResolvedAddress(address) {
+  const value = stripIpv6Brackets(address);
+  const version = isIP(value);
+  if (version === 4) {
+    const parts = value.split(".").map(Number);
+    const [a, b] = parts;
+    return a === 0
+      || a === 10
+      || a === 127
+      || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127)
+      || a >= 224;
+  }
+  if (version === 6) {
+    return value === "::1"
+      || value === "::"
+      || value.startsWith("fc")
+      || value.startsWith("fd")
+      || value.startsWith("fe80:")
+      || value.startsWith("ff")
+      || value.startsWith("::ffff:10.")
+      || value.startsWith("::ffff:127.")
+      || value.startsWith("::ffff:169.254.")
+      || value.startsWith("::ffff:192.168.")
+      || /^::ffff:172\.(1[6-9]|2\d|3[0-1])\./.test(value);
+  }
+  return true;
+}
+
+export async function assertSafeManifestHost(urlString) {
+  const url = assertCanonicalManifestUrl(urlString);
+  let records;
+  try {
+    records = await dnsLookup(url.hostname, { all: true, verbatim: false });
+  } catch (err) {
+    throw error(`manifest host DNS lookup failed: ${err.message}`, "manifest_dns_lookup_failed", 400);
+  }
+  const unsafe = records.find(record => isUnsafeResolvedAddress(record.address));
+  if (unsafe) {
+    throw error("manifest host resolves to a private, loopback, link-local, multicast, or reserved address", "unsafe_resolved_host", 400);
+  }
+  return { url, records };
 }
 
 function inferSlugFromManifestUrl(url) {
@@ -126,7 +178,7 @@ async function fetchJson(url, timeoutMs) {
 }
 
 async function fetchManifest(url, timeoutMs) {
-  assertCanonicalManifestUrl(url);
+  await assertSafeManifestHost(url);
   const fetched = await fetchJson(url, timeoutMs);
   if (fetched.textIssues.length) {
     throw error(`manifest canonical-text check failed: ${fetched.textIssues.join("; ")}`, "manifest_text_not_canonical", fetched.status >= 500 ? 502 : 400);
