@@ -110,9 +110,98 @@ function parseJsonSafe(text) {
   try { return JSON.parse(text); } catch { return null; }
 }
 
-function extractPaymentRequirements(status, headers, json) {
-  const headerPayload = pickHeader(headers, "x-payment-required") || pickHeader(headers, "x-402-payment-required");
-  const headerJson = parseJsonSafe(headerPayload);
+function parseJsonOrBase64Json(text) {
+  const direct = parseJsonSafe(text);
+  if (direct) return direct;
+  if (!text || typeof text !== "string") return null;
+  try {
+    const decoded = Buffer.from(text, "base64").toString("utf8");
+    return parseJsonSafe(decoded);
+  } catch {
+    return null;
+  }
+}
+
+function pickIntegrityField(raw, value, camel, headerName = camel) {
+  return raw?.[camel]
+    ?? raw?.[headerName]
+    ?? value?.[camel]
+    ?? value?.[headerName]
+    ?? null;
+}
+
+function stringList(value) {
+  if (Array.isArray(value)) return value.map(v => String(v)).filter(Boolean);
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  return [];
+}
+
+function findResponseIntegrityMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidates = [
+    value.responseIntegrity,
+    value.response_integrity,
+    value.responseIntegrityMetadata,
+    value.response_integrity_metadata,
+    value.extensions?.responseIntegrity,
+    value.extensions?.["response-integrity"],
+    value.extensions?.["http-message-signatures"],
+    value.x402?.responseIntegrity,
+    value.x402?.responseIntegrityMetadata,
+    value.x402?.extensions?.["http-message-signatures"],
+  ].filter(Boolean);
+  const integrityFields = ["registrationUrl", "signatureSchemes", "signatureInput", "signature", "contentDigest", "web-bot-auth", "agent-browser-auth", "tags"];
+  const directFields = integrityFields.filter(field => Object.prototype.hasOwnProperty.call(value, field));
+  const raw = candidates.find(candidate => candidate && typeof candidate === "object")
+    ?? (directFields.length ? value : null);
+  if (!raw) return null;
+  const standard = String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures");
+  const signatureInput = pickIntegrityField(raw, value, "signatureInput", "signature-input");
+  const signature = pickIntegrityField(raw, value, "signature");
+  const contentDigest = pickIntegrityField(raw, value, "contentDigest", "content-digest");
+  const webBotAuth = pickIntegrityField(raw, value, "web-bot-auth", "webBotAuth");
+  const agentBrowserAuth = pickIntegrityField(raw, value, "agent-browser-auth", "agentBrowserAuth");
+  const missingProofFields = [];
+  if (!signatureInput) missingProofFields.push("signatureInput");
+  if (!signature) missingProofFields.push("signature");
+  if (!contentDigest) missingProofFields.push("contentDigest");
+  return {
+    present: true,
+    standard,
+    fields: integrityFields.filter(field => Object.prototype.hasOwnProperty.call(raw, field) || Object.prototype.hasOwnProperty.call(value, field)),
+    registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
+    signatureSchemes: stringList(raw.signatureSchemes ?? value.signatureSchemes),
+    tags: stringList(raw.tags ?? value.tags),
+    proof: {
+      signatureInput: signatureInput == null ? null : String(signatureInput),
+      signature: signature == null ? null : String(signature),
+      contentDigest: contentDigest == null ? null : String(contentDigest),
+    },
+    webBotAuth: webBotAuth == null ? null : String(webBotAuth),
+    agentBrowserAuth: agentBrowserAuth == null ? null : String(agentBrowserAuth),
+    hasSignatureInput: Boolean(signatureInput),
+    hasSignature: Boolean(signature),
+    hasContentDigest: Boolean(contentDigest),
+    hasWebBotAuth: Boolean(webBotAuth),
+    hasAgentBrowserAuth: Boolean(agentBrowserAuth),
+    missingProofFields,
+  };
+}
+
+function findResponseIntegrityInRequirements(requirements) {
+  if (!Array.isArray(requirements)) return null;
+  for (const requirement of requirements) {
+    const metadata = findResponseIntegrityMetadata(requirement);
+    if (metadata?.present) return metadata;
+  }
+  return null;
+}
+
+function extractPaymentEnvelope(status, headers, json) {
+  const headerPayload = pickHeader(headers, "payment-required")
+    || pickHeader(headers, "x-payment-required")
+    || pickHeader(headers, "x-402-payment-required");
+  const headerJson = parseJsonOrBase64Json(headerPayload);
 
   const candidates = [
     json?.paymentRequirements,
@@ -121,15 +210,17 @@ function extractPaymentRequirements(status, headers, json) {
     json?.x402?.paymentRequirements,
     headerJson?.paymentRequirements,
     headerJson?.accepts,
+    headerJson?.requirements,
+    headerJson?.x402?.paymentRequirements,
     headerJson,
   ];
 
   for (const candidate of candidates) {
-    if (Array.isArray(candidate)) return candidate;
-    if (candidate && typeof candidate === "object" && Array.isArray(candidate.accepts)) return candidate.accepts;
+    if (Array.isArray(candidate)) return { requirements: candidate, responseIntegrity: findResponseIntegrityMetadata(json) ?? findResponseIntegrityMetadata(headerJson) ?? findResponseIntegrityInRequirements(candidate) };
+    if (candidate && typeof candidate === "object" && Array.isArray(candidate.accepts)) return { requirements: candidate.accepts, responseIntegrity: findResponseIntegrityMetadata(candidate) ?? findResponseIntegrityMetadata(json) ?? findResponseIntegrityMetadata(headerJson) ?? findResponseIntegrityInRequirements(candidate.accepts) };
   }
 
-  return status === 402 ? [] : null;
+  return { requirements: status === 402 ? [] : null, responseIntegrity: findResponseIntegrityMetadata(json) ?? findResponseIntegrityMetadata(headerJson) };
 }
 
 function normalizeRequirement(req) {
@@ -196,7 +287,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   }
 
   const json = parseJsonSafe(text);
-  const requirements = extractPaymentRequirements(res.status, res.headers, json);
+  const { requirements, responseIntegrity } = extractPaymentEnvelope(res.status, res.headers, json);
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
 
@@ -223,6 +314,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       headersSeen: ["content-type", "x-402-version", "www-authenticate"].filter(h => pickHeader(res.headers, h)),
       bodyBytes: text.length,
       bodyJson: Boolean(json),
+      responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
 }
