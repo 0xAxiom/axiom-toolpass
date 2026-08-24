@@ -109,6 +109,19 @@ The wrapper at `axiom/website/api/_lib/route.mjs` reads `tool.access`,
 `tool.cache`, `tool.allowedMethods`, validates `tool.inputsZod`, then
 calls `handler(input)`. Tools never see HTTP details.
 
+## Runtime adapter boundary
+
+`axiom-toolpass` owns pure tool modules, not a specific hosting runtime. The current production adapter is `axiom/website` on Vercel, but every route must stay portable enough for a future Cloudflare Workers or Express adapter to call the same `{ tool, handler }` export without rewriting tool logic.
+
+Adapter responsibilities are deliberately outside `tools/<lane>/<slug>/`:
+
+- translate the host request into the wrapper contract, for example `fetch(request, env)` on Cloudflare Workers, `(req, res)` on Express, or a Vercel function event;
+- supply environment/config through the adapter, not through module-global tool side effects;
+- normalize CORS, method contracts, input parsing, x402 payment challenges, Tool Pass SIWE holder checks, settlement, cache headers, and structured errors;
+- await side effects that matter before the response exits: priced x402 settlement, Tool Pass usage reporting, attribution logs, cache writes, and any other receipt a caller or operator will rely on later.
+
+Tool modules should remain deterministic data handlers: validated input in, validated JSON out. They should not import Vercel-only request helpers, call `res.end()`, assume Node-only globals when a standard Web API is enough, or return early while reporting/settlement/cache writes continue in the background. Serverless does not honor intentions after exit; the adapter must complete the economic and audit receipts before it returns.
+
 ## Why git submodule (not npm, not copy-on-build)
 
 Three options were on the table:
