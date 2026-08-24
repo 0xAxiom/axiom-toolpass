@@ -214,7 +214,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
 
   const networkCompatible = network === preferredNetworkNorm;
-  const assetCompatible = !assetNorm || assetNorm === preferredAssetNorm;
+  const assetCompatible = Boolean(assetNorm) && assetNorm === preferredAssetNorm;
   const schemeCompatible = String(req.scheme ?? req.type ?? "").toLowerCase() === SUPPORTED_SCHEME;
   const payToPresent = Boolean(payTo);
   const payToMatchesExpected = !expectedPayToNorm || payToNorm === expectedPayToNorm;
@@ -227,7 +227,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
-  if (!assetCompatible) warnings.push("asset mismatch");
+  if (!assetNorm) warnings.push("missing payment asset");
+  else if (!assetCompatible) warnings.push("asset mismatch");
   if (!schemeCompatible) warnings.push("unsupported x402 scheme");
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
@@ -320,6 +321,7 @@ export function guardX402Cost(input = {}) {
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
   if (requirements.some(r => r.warnings.includes("unsupported x402 scheme"))) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
+  if (requirements.some(r => r.warnings.includes("missing payment asset"))) warnings.push("one or more requirements omit payment asset");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
