@@ -248,6 +248,16 @@ if (fs.existsSync(readmePath)) {
   if (readmeStreamingSentinels.some(sentinel => !readme.includes(sentinel))) {
     violations.push("README.md: streaming docs must say current tools return final JSON and future NDJSON streams require chunk validation plus awaited settlement/reporting side effects");
   }
+  const readmeRuntimeAdapterSentinels = [
+    "current production adapter is Vercel",
+    "Cloudflare Workers",
+    "fetch(request, env)",
+    "Express `(req, res)` adapter",
+    "awaited reporting side effects",
+  ];
+  if (readmeRuntimeAdapterSentinels.some(sentinel => !readme.includes(sentinel))) {
+    violations.push("README.md: runtime adapter docs must keep tool modules portable across Vercel, Cloudflare Workers fetch(request, env), and Express while assigning awaited side effects to adapters");
+  }
 }
 
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
@@ -273,6 +283,17 @@ if (fs.existsSync(howToPath)) {
   ];
   if (howToStreamingSentinels.some(sentinel => !howTo.includes(sentinel))) {
     violations.push("docs/HOW-TO-ADD-A-TOOL.md: streaming guidance must keep current tools final-JSON and require explicit NDJSON schemas, per-chunk validation, and awaited economic side effects before completion");
+  }
+  const howToRuntimeAdapterSentinels = [
+    "Vercel adapter",
+    "Cloudflare Workers",
+    "fetch(request, env)",
+    "Express adapter",
+    "Do not import host-specific request/response helpers",
+    "do not depend on background work after the HTTP response",
+  ];
+  if (howToRuntimeAdapterSentinels.some(sentinel => !howTo.includes(sentinel))) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: tool authoring docs must preserve host-adapter portability and forbid response-after-background-work assumptions");
   }
 }
 
@@ -300,6 +321,19 @@ if (fs.existsSync(architecturePath)) {
   if (architectureStreamingSentinels.some(sentinel => !architecture.includes(sentinel))) {
     violations.push("docs/ARCHITECTURE.md: streaming architecture must declare final-JSON default and require explicit NDJSON schema validation plus completion-time settlement/reporting");
   }
+  const architectureRuntimeAdapterSentinels = [
+    "Runtime adapter boundary",
+    "current production adapter is `axiom/website` on Vercel",
+    "Cloudflare Workers",
+    "fetch(request, env)",
+    "Express adapter",
+    "await side effects that matter before the response exits",
+    "priced x402 settlement",
+    "Tool Pass usage reporting",
+  ];
+  if (architectureRuntimeAdapterSentinels.some(sentinel => !architecture.includes(sentinel))) {
+    violations.push("docs/ARCHITECTURE.md: runtime adapter boundary must document Vercel today, Cloudflare/Express portability, and awaited payment/reporting side effects before response exit");
+  }
 }
 
 // tool-receipt-check is itself a buyer-facing trust primitive. Keep its strict
@@ -319,7 +353,7 @@ if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: checker must emit evidence.${field}`);
     }
   }
-  for (const guard of ["redirect: \"manual\"", "MAX_MANIFEST_BYTES", "manifest contains UTF-8 BOM", "manifest is not NFC-normalized", "manifest creatorAddress differs from on-chain ToolRegistry creator"]) {
+  for (const guard of ["redirect: \"manual\"", "MAX_MANIFEST_BYTES", "manifest contains UTF-8 BOM", "manifest is not NFC-normalized", "manifest creatorAddress differs from on-chain ToolRegistry creator", "node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "assertSafeManifestHost", "unsafe_resolved_host"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: strict receipt guard missing ${JSON.stringify(guard)}`);
     }
