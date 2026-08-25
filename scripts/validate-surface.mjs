@@ -394,6 +394,19 @@ if (fs.existsSync(preflightLibPath)) {
   }
 }
 
+// tool-receipt-check is the agent-side receipt verifier. Endpoint probes must
+// recognize x402 HTTP v2 payment-required headers, including base64 protocol
+// payloads, so header-first servers do not look unpaid or opaque.
+const receiptCheckLibPath = path.join(ROOT, "tools/agent/tool-receipt-check/lib.mjs");
+if (fs.existsSync(receiptCheckLibPath)) {
+  const lib = fs.readFileSync(receiptCheckLibPath, "utf8");
+  for (const guard of ["payment-required", "parseJsonOrBase64Json", "pickHeader", "x-402-payment-required", "x-payment-required"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/agent/tool-receipt-check/lib.mjs: x402 v2 endpoint-probe header parser missing ${JSON.stringify(guard)}`);
+    }
+  }
+}
+
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
 // Tool Pass payment/auth examples should route through managed providers, Bankr,
 // or SIWE holder proofs. Keep this source-repo guard aligned with the website

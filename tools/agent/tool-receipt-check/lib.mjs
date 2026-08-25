@@ -237,6 +237,22 @@ function parseJsonSafe(text) {
   try { return JSON.parse(text); } catch { return null; }
 }
 
+function parseJsonOrBase64Json(text) {
+  const direct = parseJsonSafe(text);
+  if (direct) return direct;
+  if (!text || typeof text !== "string") return null;
+  try {
+    const decoded = Buffer.from(text, "base64").toString("utf8");
+    return parseJsonSafe(decoded);
+  } catch {
+    return null;
+  }
+}
+
+function pickHeader(headers, name) {
+  return headers.get(name) || headers.get(name.toLowerCase()) || headers.get(name.toUpperCase());
+}
+
 function creatorFromManifest(manifest) {
   return normalizeAddress(manifest?.creatorAddress || manifest?.creator || manifest?.creator_address);
 }
@@ -276,17 +292,21 @@ export function canonicalEndpointProblems({ endpoint, slug }) {
   return problems;
 }
 
-function extractRequirements(status, headers, json) {
-  const headerPayload = headers.get("x-payment-required") || headers.get("x-402-payment-required");
-  const headerJson = parseJsonSafe(headerPayload);
+export function extractEndpointRequirements(status, headers, json) {
+  const headerPayload = pickHeader(headers, "payment-required")
+    || pickHeader(headers, "x-payment-required")
+    || pickHeader(headers, "x-402-payment-required");
+  const headerJson = parseJsonOrBase64Json(headerPayload);
   const candidates = [
+    headerJson?.paymentRequirements,
+    headerJson?.accepts,
+    headerJson?.requirements,
+    headerJson?.x402?.paymentRequirements,
+    headerJson,
     json?.paymentRequirements,
     json?.accepts,
     json?.requirements,
     json?.x402?.paymentRequirements,
-    headerJson?.paymentRequirements,
-    headerJson?.accepts,
-    headerJson,
   ];
   for (const candidate of candidates) {
     if (Array.isArray(candidate)) return candidate;
@@ -310,7 +330,7 @@ async function probeEndpoint(endpoint, timeoutMs) {
     });
     const text = await res.text();
     const json = parseJsonSafe(text);
-    const requirements = extractRequirements(res.status, res.headers, json) || [];
+    const requirements = extractEndpointRequirements(res.status, res.headers, json) || [];
     return {
       attempted: true,
       status: res.status,
