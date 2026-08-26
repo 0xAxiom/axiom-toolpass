@@ -311,7 +311,14 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
     fetchedAt: new Date().toISOString(),
     evidence: {
       responseStatus: res.status,
-      headersSeen: ["content-type", "x-402-version", "www-authenticate"].filter(h => pickHeader(res.headers, h)),
+      headersSeen: [
+        "content-type",
+        "payment-required",
+        "x-payment-required",
+        "x-402-payment-required",
+        "x-402-version",
+        "www-authenticate",
+      ].filter(h => pickHeader(res.headers, h)),
       bodyBytes: text.length,
       bodyJson: Boolean(json),
       responseIntegrity: responseIntegrity ?? { present: false },
