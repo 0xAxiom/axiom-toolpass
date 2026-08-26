@@ -321,6 +321,11 @@ export async function scanToken(address) {
       liquidity: liqScore.detail,
       token: metaScore.detail,
     },
+    adviceBoundary: {
+      kind: "risk-evidence-only",
+      allowedUse: "inspect launchpad-token risk signals and route findings for human or policy review",
+      notAdvice: "does not provide buy, sell, hold, entry, exit, or position-sizing instructions",
+    },
     fetchedAt: new Date().toISOString(),
   };
 
