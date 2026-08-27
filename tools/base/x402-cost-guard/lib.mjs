@@ -177,6 +177,10 @@ function parseExpiryMs(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function parseNotBeforeMs(value) {
+  return parseExpiryMs(value);
+}
+
 function normalizeNetwork(value) {
   if (value == null) return null;
   const s = String(value).toLowerCase();
@@ -201,7 +205,9 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const assetNorm = asset ? String(asset).toLowerCase() : null;
   const payTo = req.payTo ?? req.recipient ?? null;
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   const expiresAtMs = parseExpiryMs(expiresAt);
+  const validAfterMs = parseNotBeforeMs(validAfter);
   const nowMs = Date.now();
   const preferredNetworkNorm = normalizeNetwork(preferredNetwork);
   const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
@@ -215,7 +221,9 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
   const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && resourceBound && (allowMissingPayTo || payToPresent) && expired !== true;
+  const validAfterValid = validAfter == null || validAfterMs != null;
+  const notYetValid = validAfterMs == null ? null : validAfterMs > nowMs;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && resourceBound && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -229,6 +237,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (!expiryValid) warnings.push("unparseable expiry");
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
+  if (!validAfterValid) warnings.push("unparseable validAfter");
+  if (notYetValid === true) warnings.push("quote is not valid yet");
 
   const normalized = {
     index,
@@ -243,8 +253,12 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
+    validAfter: validAfter == null ? null : String(validAfter),
+    validAfterMs,
     expired,
+    notYetValid,
     expiresInSeconds: expiresAtMs == null ? null : Math.floor((expiresAtMs - nowMs) / 1000),
+    validInSeconds: validAfterMs == null ? null : Math.ceil((validAfterMs - nowMs) / 1000),
     compatible,
     warnings,
   };
@@ -261,6 +275,8 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
   if (requirements.some(r => r.payTo == null)) reasons.push("one or more requirements omit payTo recipient");
   if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
+  if (requirements.some(r => r.notYetValid === true)) reasons.push("one or more payment requirements are not valid yet");
+  if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) reasons.push("one or more payment requirement validAfter values could not be parsed");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
   if (uniqueResourceHosts.length > 1) reasons.push("multiple resource hosts were present");
 
@@ -315,6 +331,8 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
+  if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
+  if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
   if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
