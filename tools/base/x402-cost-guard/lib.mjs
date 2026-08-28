@@ -332,6 +332,7 @@ export function guardX402Cost(input = {}) {
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
   const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
+  const recipientDrift = recipients.length > 1;
   const resourceHostDrift = resourceHosts.length > 1;
 
   const warnings = [];
@@ -349,7 +350,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
-  if (recipients.length > 1) warnings.push("multiple payTo recipients were present");
+  if (recipientDrift) warnings.push("multiple payTo recipients were present");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
@@ -359,7 +360,7 @@ export function guardX402Cost(input = {}) {
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !resourceHostDrift) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, expectedPayTo: expectedPayToNorm, expectedResourceHost: expectedResourceHostNorm });
