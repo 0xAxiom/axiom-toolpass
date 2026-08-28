@@ -315,16 +315,51 @@ export function extractEndpointRequirements(status, headers, json) {
   return status === 402 ? [] : null;
 }
 
-async function probeEndpoint(endpoint, timeoutMs) {
+function exampleForProperty(name, schema = {}) {
+  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
+  if (Array.isArray(schema.oneOf) && schema.oneOf.length) return exampleForProperty(name, schema.oneOf[0]);
+  if (Array.isArray(schema.anyOf) && schema.anyOf.length) return exampleForProperty(name, schema.anyOf[0]);
+  const haystack = `${name} ${schema.description || ""}`.toLowerCase();
+  if (schema.type === "array") {
+    const itemName = name.endsWith("s") ? name.slice(0, -1) : name;
+    return [exampleForProperty(itemName, schema.items || { type: "string" })];
+  }
+  if (schema.type === "object") return {};
+  if (schema.type === "integer") return Number.isFinite(schema.minimum) ? schema.minimum : 1;
+  if (schema.type === "number") return Number.isFinite(schema.minimum) ? schema.minimum : 1;
+  if (schema.type === "boolean") return true;
+  if (haystack.includes("slug") || haystack.includes("collection")) return "normies-art";
+  if (haystack.includes("question")) return "What should an agent verify before paying an x402 endpoint?";
+  if (haystack.includes("transaction") || haystack.includes("tx hash")) return "0x8e7d48c25768bec80dfeafd3cbe5c3b12df2d0b8f9786fa035e002b53d966ba0";
+  if (haystack.includes("address") || haystack.includes("wallet") || haystack.includes("contract")) return "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
+  if (haystack.includes("token") || haystack.includes("symbol")) return "AXIOM";
+  if (haystack.includes("url") || haystack.includes("endpoint")) return "https://www.clawbots.org/api/tools/gas-oracle";
+  return "AXIOM";
+}
+
+function exampleBodyFromManifest(manifest) {
+  const inputs = manifest?.inputs;
+  if (!inputs || inputs.type !== "object") return {};
+  const required = Array.isArray(inputs.required) ? inputs.required : [];
+  const properties = inputs.properties || {};
+  const body = {};
+  for (const key of required) {
+    body[key] = exampleForProperty(key, properties[key] || {});
+  }
+  return body;
+}
+
+async function probeEndpoint(endpoint, timeoutMs, manifest = null) {
   if (!endpoint || !/^https:\/\//i.test(endpoint)) {
     return { attempted: false, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: null, error: "missing_https_endpoint" };
   }
   const started = Date.now();
+  const body = exampleBodyFromManifest(manifest);
   try {
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
-      body: "{}",
+      body: JSON.stringify(body),
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -340,9 +375,14 @@ async function probeEndpoint(endpoint, timeoutMs) {
       payTo: [...new Set(requirements.map((r) => String(r?.payTo || "").toLowerCase()).filter(Boolean))],
       latencyMs: Date.now() - started,
       error: null,
+      request: {
+        method: "POST",
+        body,
+        bodyKeys: Object.keys(body).sort(),
+      },
     };
   } catch (err) {
-    return { attempted: true, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: Date.now() - started, error: err.name === "AbortError" ? "timeout" : err.message };
+    return { attempted: true, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: Date.now() - started, error: err.name === "AbortError" ? "timeout" : err.message, request: { method: "POST", body, bodyKeys: Object.keys(body).sort() } };
   }
 }
 
@@ -373,7 +413,7 @@ export async function checkToolReceipt(input = {}) {
     payTo: [],
     latencyMs: null,
     error: "disabled_by_input",
-  } : await probeEndpoint(endpoint, Math.min(timeoutMs, 10_000));
+  } : await probeEndpoint(endpoint, Math.min(timeoutMs, 10_000), manifest);
 
   const hashMatchesOnChain = Boolean(onChain && manifestHash && onChain.manifestHash?.toLowerCase() === manifestHash.toLowerCase());
   const metadataMatches = Boolean(onChain && onChain.metadataURI === manifestUrl);
