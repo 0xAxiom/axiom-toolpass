@@ -223,9 +223,27 @@ function extractPaymentEnvelope(status, headers, json) {
   return { requirements: status === 402 ? [] : null, responseIntegrity: findResponseIntegrityMetadata(json) ?? findResponseIntegrityMetadata(headerJson) };
 }
 
+function parseTimeMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
+  const s = String(value).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n > 10_000_000_000 ? n : n * 1000;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object") return null;
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? req.maxAmount ?? null;
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
+  const expiresAtMs = parseTimeMs(expiresAt);
+  const validAfterMs = parseTimeMs(validAfter);
+  const nowMs = Date.now();
   return {
     scheme: req.scheme ?? req.type ?? null,
     network: req.network ?? req.chain ?? null,
@@ -234,6 +252,12 @@ function normalizeRequirement(req) {
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
     resource: req.resource ?? null,
     description: req.description ?? null,
+    expiresAt: expiresAt == null ? null : String(expiresAt),
+    expiresAtMs,
+    validAfter: validAfter == null ? null : String(validAfter),
+    validAfterMs,
+    expired: expiresAtMs == null ? null : expiresAtMs <= nowMs,
+    notYetValid: validAfterMs == null ? null : validAfterMs > nowMs,
     mimeType: req.mimeType ?? null,
     outputSchema: req.outputSchema ? true : false,
     rawKeys: Object.keys(req).sort(),
@@ -290,6 +314,11 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const { requirements, responseIntegrity } = extractPaymentEnvelope(res.status, res.headers, json);
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
+  const warnings = [];
+  if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
+  if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
+  if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
+  if (normalized.some(r => r.validAfter != null && r.validAfterMs == null)) warnings.push("one or more payment requirement validAfter values could not be parsed");
 
   return {
     url: url.toString(),
@@ -307,6 +336,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
     schemes: [...new Set(normalized.map(r => r.scheme).filter(Boolean))],
     payTo: [...new Set(normalized.map(r => r.payTo).filter(Boolean))],
     retryable: res.status === 402 || res.status === 429 || res.status >= 500,
+    warnings,
     latencyMs: Date.now() - started,
     fetchedAt: new Date().toISOString(),
     evidence: {
