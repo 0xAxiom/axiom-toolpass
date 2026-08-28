@@ -139,6 +139,10 @@ The full tool surface is available as an MCP server:
 - Streamable HTTP endpoint: `https://www.clawbots.org/api/mcp`
 - `tools/list` includes endpoint, per-tool manifest, ERC-8257 tool ID, x402 pricing, Tool Pass access metadata, and read-only annotations.
 
+### ERC-8257 spec links
+
+Tool manifests and docs should link the stable EIP mirror first: `https://eips.ethereum.org/EIPS/eip-8257`. The ERC mirror at `https://ercs.ethereum.org/ERCS/erc-8257` is useful as a secondary reference, but it has previously rendered with missing page chrome such as authors or table-of-contents fields during site issues. Do not make first-use Tool Pass docs depend on one mirror only. If one spec page drifts, callers should still have a second canonical path plus the live clawbots.org manifest receipt.
+
 ### Streaming status
 
 Current Tool Pass tools return final JSON. They are not NDJSON streaming endpoints, even when a dependency or model provider can stream internally. Any future long-running tool must declare `streaming: "ndjson"`, publish chunk schemas in the generated catalog, validate each chunk before sending it, and await x402 settlement, Tool Pass usage reporting, attribution, and cache side effects after the final chunk. First byte is not the receipt; completion is the validated terminal chunk plus awaited economic side effects.
