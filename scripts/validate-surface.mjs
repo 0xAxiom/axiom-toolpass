@@ -371,6 +371,9 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
     }
   }
+  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !resourceHostDrift")) {
+    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple payTo recipients from allow to review");
+  }
 }
 
 // x402-preflight fetches caller-supplied URLs. Lexical localhost/IP checks are
