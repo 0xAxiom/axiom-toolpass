@@ -290,11 +290,21 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
     : decision === "review"
       ? "human_or_policy_review_before_payment"
       : "do_not_pay";
+  const signerSafety = {
+    signerCalled: false,
+    paymentSubmitted: false,
+    beforeSigningVerdict: decision,
+    mayInvokeSigner: decision === "allow",
+    signerGate: decision === "allow"
+      ? "caller_may_prepare_signature_after_rebinding_selected_requirement"
+      : "do_not_invoke_signer_until_verdict_changes",
+  };
 
   return {
     nextStep,
     reason: reasons[0] || "cheapest compatible Base USDC quote is within maxUsdc",
     reasons,
+    signerSafety,
     spendCeilingDeltaUsdc: cheapestCompatible?.usdc != null ? Number((maxUsdc - cheapestCompatible.usdc).toFixed(6)) : null,
     selectedRequirementIndex: cheapestCompatible?.index ?? null,
     recipientCount: uniqueRecipients.length,
@@ -355,6 +365,15 @@ export function guardX402Cost(input = {}) {
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements });
+  const signerSafety = {
+    signerCalled: false,
+    paymentSubmitted: false,
+    beforeSigningVerdict: decision,
+    mayInvokeSigner: decision === "allow",
+    noSignerCalledOnDenyOrReview: decision !== "allow",
+    selectedRequirementFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
+    boundary: "x402-cost-guard normalizes quotes only; callers must rebind network, asset, payTo, resource, amount, and timing before any external signing path",
+  };
 
   return {
     decision,
@@ -372,6 +391,7 @@ export function guardX402Cost(input = {}) {
       preferredAsset: String(preferredAsset || BASE_USDC),
       allowMissingPayTo,
       expectedPayTo: expectedPayTo ? String(expectedPayTo).toLowerCase() : null,
+      signerSafety,
       inputSource: source,
       inputCount: accepts.length,
       recipientCount: recipients.length,
