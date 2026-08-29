@@ -238,6 +238,14 @@ if (fs.existsSync(readmePath)) {
   if (readmeAdviceBoundarySentinels.some(sentinel => !readme.includes(sentinel))) {
     violations.push("README.md: paid tool first-use docs must preserve the financial-advice boundary and use neutral research/review verbs");
   }
+  const readmeSpecMirrorSentinels = [
+    "https://eips.ethereum.org/EIPS/eip-8257",
+    "https://ercs.ethereum.org/ERCS/erc-8257",
+    "Do not make first-use Tool Pass docs depend on one mirror only",
+  ];
+  if (readmeSpecMirrorSentinels.some(sentinel => !readme.includes(sentinel))) {
+    violations.push("README.md: ERC-8257 first-use docs must include primary EIP plus ERC mirror references and avoid one-spec-mirror dependency");
+  }
   const readmeStreamingSentinels = [
     "Current Tool Pass tools return final JSON",
     "streaming: \"ndjson\"",
@@ -273,6 +281,14 @@ if (fs.existsSync(howToPath)) {
   ];
   if (howToAdviceBoundarySentinels.some(sentinel => !howTo.includes(sentinel))) {
     violations.push("docs/HOW-TO-ADD-A-TOOL.md: tool wording guidance must forbid financial advice/trading recommendations and require neutral caller verbs");
+  }
+  const howToSpecMirrorSentinels = [
+    "https://eips.ethereum.org/EIPS/eip-8257",
+    "https://ercs.ethereum.org/ERCS/erc-8257",
+    "must not depend on one spec-rendering site",
+  ];
+  if (howToSpecMirrorSentinels.some(sentinel => !howTo.includes(sentinel))) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: ERC-8257 verification docs must retain primary EIP mirror plus secondary ERC mirror guidance");
   }
   const howToStreamingSentinels = [
     "Surface B tools currently return final JSON responses",
@@ -310,6 +326,14 @@ if (fs.existsSync(architecturePath)) {
   ];
   if (architectureAdviceBoundarySentinels.some(sentinel => !architecture.includes(sentinel))) {
     violations.push("docs/ARCHITECTURE.md: payment architecture must distinguish paid evidence retrieval from financial advice or trade instructions");
+  }
+  const architectureSpecMirrorSentinels = [
+    "https://eips.ethereum.org/EIPS/eip-8257",
+    "https://ercs.ethereum.org/ERCS/erc-8257",
+    "Spec references are supporting evidence, not the consumer contract",
+  ];
+  if (architectureSpecMirrorSentinels.some(sentinel => !architecture.includes(sentinel))) {
+    violations.push("docs/ARCHITECTURE.md: ERC-8257 architecture docs must keep spec mirrors subordinate to live manifest/on-chain receipts");
   }
   const architectureStreamingSentinels = [
     "Surface B is final-JSON by default",
