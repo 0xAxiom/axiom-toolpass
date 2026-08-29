@@ -120,6 +120,8 @@ First-use examples should also protect the buyer before any signature is produce
 
 After ERC-8257 registration, verify the per-tool `/.well-known/ai-tool/<slug>.json` manifest hash, on-chain `toolId`, and Tool Pass predicate collection before calling it shipped.
 
+When citing the ERC-8257 spec in tool docs, prefer the stable EIP mirror `https://eips.ethereum.org/EIPS/eip-8257` and include the ERC mirror `https://ercs.ethereum.org/ERCS/erc-8257` only as a secondary reference. First-use docs must not depend on one spec-rendering site: if either mirror loses authors, table-of-contents chrome, or canonical page metadata during a site issue, the live clawbots.org manifest plus the alternate spec mirror should still let an agent verify the registration contract.
+
 ## What NOT to do
 
 - Don't add `surface.yaml` inside a tool dir. There's exactly one at the repo root.
