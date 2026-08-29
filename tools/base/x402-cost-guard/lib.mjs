@@ -158,6 +158,7 @@ function quoteFingerprint(req) {
     maxAmountRequired: req.maxAmountRequired ?? null,
     resource: req.resource ?? null,
     expiresAt: req.expiresAt ?? null,
+    validAfter: req.validAfter ?? null,
   };
   return `sha256:${createHash("sha256").update(canonicalJson(stable)).digest("hex")}`;
 }
