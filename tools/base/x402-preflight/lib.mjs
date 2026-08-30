@@ -223,6 +223,56 @@ function extractPaymentEnvelope(status, headers, json) {
   return { requirements: status === 402 ? [] : null, responseIntegrity: findResponseIntegrityMetadata(json) ?? findResponseIntegrityMetadata(headerJson) };
 }
 
+function canonicalPaymentRequirements(value) {
+  if (!value || typeof value !== "object") return null;
+  const requirements = Array.isArray(value.accepts)
+    ? value.accepts
+    : Array.isArray(value.paymentRequirements)
+      ? value.paymentRequirements
+      : Array.isArray(value.requirements)
+        ? value.requirements
+        : Array.isArray(value.x402?.paymentRequirements)
+          ? value.x402.paymentRequirements
+          : Array.isArray(value)
+            ? value
+            : null;
+  if (!requirements) return null;
+  return JSON.stringify(requirements.map(req => ({
+    scheme: req?.scheme ?? req?.type ?? null,
+    network: req?.network ?? req?.chain ?? null,
+    asset: req?.asset ?? req?.token ?? null,
+    payTo: req?.payTo ?? req?.recipient ?? null,
+    amount: req?.maxAmountRequired ?? req?.amount ?? req?.price ?? req?.maxAmount ?? null,
+    resource: req?.resource ?? null,
+  })));
+}
+
+function paymentChallengeConsistency(headers, json) {
+  const headerPayloads = [
+    ["payment-required", pickHeader(headers, "payment-required")],
+    ["x-payment-required", pickHeader(headers, "x-payment-required")],
+    ["x-402-payment-required", pickHeader(headers, "x-402-payment-required")],
+  ].filter(([, value]) => value);
+  const fingerprints = headerPayloads
+    .map(([name, value]) => [name, canonicalPaymentRequirements(parseJsonOrBase64Json(value))])
+    .filter(([, fp]) => fp);
+  const bodyFingerprint = canonicalPaymentRequirements(json);
+  const uniqueFingerprints = new Set(fingerprints.map(([, fp]) => fp));
+  const mismatches = [];
+  if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
+  if (bodyFingerprint && uniqueFingerprints.size > 0 && !uniqueFingerprints.has(bodyFingerprint)) {
+    mismatches.push("payment challenge body disagrees with header challenge");
+  }
+  return {
+    primaryHeader: headerPayloads[0]?.[0] ?? null,
+    headerNames: headerPayloads.map(([name]) => name),
+    headerMirrorCount: headerPayloads.length,
+    bodyMirrorPresent: Boolean(bodyFingerprint),
+    consistent: mismatches.length === 0,
+    mismatches,
+  };
+}
+
 function parseTimeMs(value) {
   if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
@@ -312,6 +362,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
 
   const json = parseJsonSafe(text);
   const { requirements, responseIntegrity } = extractPaymentEnvelope(res.status, res.headers, json);
+  const challengeConsistency = paymentChallengeConsistency(res.headers, json);
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
   const warnings = [];
@@ -319,6 +370,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
   if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
   if (normalized.some(r => r.validAfter != null && r.validAfterMs == null)) warnings.push("one or more payment requirement validAfter values could not be parsed");
+  warnings.push(...challengeConsistency.mismatches);
 
   return {
     url: url.toString(),
@@ -351,6 +403,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       ].filter(h => pickHeader(res.headers, h)),
       bodyBytes: text.length,
       bodyJson: Boolean(json),
+      challengeConsistency,
       responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
