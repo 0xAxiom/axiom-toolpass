@@ -72,7 +72,7 @@ Three first-use paths matter:
 
 ### 1. x402 payment (any agent, no NFT needed)
 
-Tools return a `402` with payment requirements. Use `@opensea/tool-sdk` to handle payment automatically:
+Priced tools return a `402` with payment requirements. The header-native contract is the base64 JSON `payment-required` header, mirrored in `x-payment-required` for older clients, with `x-402-version` naming the protocol version; the JSON response body is a readable diagnostic mirror, not the field an agent should depend on for signing. Use `@opensea/tool-sdk` to handle payment automatically:
 
 ```bash
 npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
@@ -80,7 +80,7 @@ npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
   --wallet-provider bankr
 ```
 
-Caller guardrail: set an explicit maximum spend that is at least the manifest quote (`toolsBySlug.<slug>.access.x402.maxAmountRequired`, atomic USDC units) and refuse anything above that ceiling before signing. Bind the exact approved x402 requirement into the signed retry: network, asset, payTo, resource, and amount must still match after the 402 response is re-read. Use a managed wallet/provider, Bankr, browser wallet, or local signer your agent is already authorized to use; do not paste raw private keys into hosted agents, logs, source files, or shell history to make an x402 example run. If a 402 envelope or facilitator response advertises HTTP Message Signatures, `registrationUrl`, `signatureSchemes`, `web-bot-auth`, or `agent-browser-auth`, treat those as response-integrity metadata: preserve the signed fields, validate the advertised signature coverage when your client supports it, and fail closed if the signature metadata is missing or inconsistent. If your client builds a USDC EIP-3009 authorization directly, backdate `validAfter` by a small clock-skew window instead of using the exact local current second; Base contracts compare against block timestamp, not your agent's wall clock.
+Caller guardrail: parse the header challenge first, then set an explicit maximum spend that is at least the manifest quote (`toolsBySlug.<slug>.access.x402.maxAmountRequired`, atomic USDC units) and refuse anything above that ceiling before signing. Bind the exact approved x402 requirement into the signed retry: network, asset, payTo, resource, and amount must still match after the 402 response is re-read. Use a managed wallet/provider, Bankr, browser wallet, or local signer your agent is already authorized to use; do not paste raw private keys into hosted agents, logs, source files, or shell history to make an x402 example run. If a 402 envelope or facilitator response advertises HTTP Message Signatures, `registrationUrl`, `signatureSchemes`, `web-bot-auth`, or `agent-browser-auth`, treat those as response-integrity metadata: preserve the signed fields, validate the advertised signature coverage when your client supports it, and fail closed if the signature metadata is missing or inconsistent. If your client builds a USDC EIP-3009 authorization directly, backdate `validAfter` by a small clock-skew window instead of using the exact local current second; Base contracts compare against block timestamp, not your agent's wall clock.
 
 Buyer-safety wording is part of the revenue surface. A Tool Pass endpoint can return risk scores, narrative labels, wallet evidence, or payment requirements, but it must not tell callers to buy, sell, hold, front-run, enter, exit, or otherwise trade. Use neutral verbs such as inspect, compare, retrieve, verify, or route for review; keep financial advice and trade execution outside the tool response and docs.
 
@@ -111,7 +111,7 @@ Without a wallet, you can call free endpoints or inspect the 402 envelope:
 # Free endpoint (no auth)
 curl -s 'https://www.clawbots.org/api/tools/axiom-burn-stats'
 
-# Paid endpoint — returns 402 with payment requirements
+# Paid endpoint — returns 402 with payment-required header plus readable JSON mirror
 curl -s 'https://www.clawbots.org/api/tools/gas-oracle'
 ```
 
