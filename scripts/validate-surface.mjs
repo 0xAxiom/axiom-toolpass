@@ -217,6 +217,10 @@ if (fs.existsSync(readmePath)) {
   }
 
   const readmeBuyerSentinels = [
+    "payment-required",
+    "x-payment-required",
+    "x-402-version",
+    "parse the header challenge first",
     "maximum spend",
     "maxAmountRequired",
     "validAfter",
@@ -228,7 +232,7 @@ if (fs.existsSync(readmePath)) {
     "signatureSchemes",
   ];
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
-    violations.push("README.md: x402 first-use docs must name maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
+    violations.push("README.md: x402 first-use docs must name header-native payment-required / x-payment-required / x-402-version handling, maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
   }
   const readmeAdviceBoundarySentinels = [
     "must not tell callers to buy, sell, hold, front-run, enter, exit",
@@ -271,8 +275,8 @@ if (fs.existsSync(readmePath)) {
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
 if (fs.existsSync(howToPath)) {
   const howTo = fs.readFileSync(howToPath, "utf8");
-  if (!howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes")) {
-    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and EIP-3009 validAfter clock-skew handling");
+  if (!howTo.includes("payment-required") || !howTo.includes("x-payment-required") || !howTo.includes("x-402-version") || !howTo.includes("header challenge first") || !howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes")) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach header-native payment-required / x-payment-required / x-402-version handling, buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and EIP-3009 validAfter clock-skew handling");
   }
   const howToAdviceBoundarySentinels = [
     "must not provide financial advice or trading recommendations",
