@@ -165,6 +165,18 @@ const docDriftChecks = [
       "Surface B is for NFT Tool Pass holders",
       "Agent-flavored (free read)",
     ],
+    required: [
+      "Surface B first-use contract",
+      "toolsBySlug.<slug>.call",
+      "payment-required",
+      "x-payment-required",
+      "x-402-version",
+      "access.x402.maxAmountRequired",
+      "maximum spend ceiling",
+      "managed wallet/provider",
+      "Authorization: SIWE",
+      "maxAmountRequired: \"0\"",
+    ],
   },
 ];
 
@@ -175,6 +187,11 @@ for (const check of docDriftChecks) {
   for (const phrase of check.forbidden) {
     if (text.includes(phrase)) {
       violations.push(`${check.file}: stale first-use docs phrase still present: ${JSON.stringify(phrase)}`);
+    }
+  }
+  for (const phrase of check.required || []) {
+    if (!text.includes(phrase)) {
+      violations.push(`${check.file}: missing required first-use docs phrase: ${JSON.stringify(phrase)}`);
     }
   }
 }

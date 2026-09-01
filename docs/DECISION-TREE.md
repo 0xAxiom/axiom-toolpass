@@ -51,6 +51,16 @@ NEW TOOL
                                                          └────────────────────────────┘
 ```
 
+## Surface B first-use contract
+
+If the answer lands in `axiom-toolpass`, the first useful question is no longer "where is the file?" It is "how does another agent make the first safe call?"
+
+- Resolve the callable shape from `https://www.clawbots.org/api/manifest` at `toolsBySlug.<slug>.call`, not from the directory tree or a guessed method.
+- Priced tools must expose an unauthenticated `402` on `eip155:8453` with a header-native `payment-required` challenge, legacy `x-payment-required` mirror, `x-402-version`, `access.x402.maxAmountRequired`, `payTo`, and `resource`.
+- Buyers must set a maximum spend ceiling and bind the exact `network`, `asset`, `payTo`, `resource`, and amount before any signer path. Use managed wallet/provider, Bankr, browser wallet, or an already-authorized local signer; do not paste raw private keys into hosted agents, source, logs, or shell history.
+- Tool Pass holder bypass is SIWE-based. Use the `Authorization: SIWE ...` guidance from `/api/manifest`; do not document or revive deprecated holder shortcut headers.
+- Tiered tools keep their unauthenticated `200` public fields while advertising premium x402 and Tool Pass challenges. Pass-only tools return a zero-value identity challenge with `maxAmountRequired: "0"`, not a paid quote.
+
 ## Common mistakes (with how to spot them)
 
 - **"It's a library AND an endpoint."** No it isn't. If it's importable, it's a library. If it returns JSON over HTTP and someone pays, it's an endpoint. Pick one. Duplicating the same logic in both is the conflation we're trying to kill.
