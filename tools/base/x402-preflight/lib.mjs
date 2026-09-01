@@ -259,14 +259,21 @@ function paymentChallengeConsistency(headers, json) {
   const bodyFingerprint = canonicalPaymentRequirements(json);
   const uniqueFingerprints = new Set(fingerprints.map(([, fp]) => fp));
   const mismatches = [];
+  const headerNames = headerPayloads.map(([name]) => name);
+  const primaryHeaderPresent = headerNames.includes("payment-required");
+  const legacyMirrorPresent = headerNames.includes("x-payment-required") || headerNames.includes("x-402-payment-required");
+  const versionHeaderPresent = Boolean(pickHeader(headers, "x-402-version"));
   if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
   if (bodyFingerprint && uniqueFingerprints.size > 0 && !uniqueFingerprints.has(bodyFingerprint)) {
     mismatches.push("payment challenge body disagrees with header challenge");
   }
   return {
     primaryHeader: headerPayloads[0]?.[0] ?? null,
-    headerNames: headerPayloads.map(([name]) => name),
+    headerNames,
     headerMirrorCount: headerPayloads.length,
+    primaryHeaderPresent,
+    legacyMirrorPresent,
+    versionHeaderPresent,
     bodyMirrorPresent: Boolean(bodyFingerprint),
     consistent: mismatches.length === 0,
     mismatches,
@@ -370,6 +377,9 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
   if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
   if (normalized.some(r => r.validAfter != null && r.validAfterMs == null)) warnings.push("one or more payment requirement validAfter values could not be parsed");
+  if (res.status === 402 && !challengeConsistency.primaryHeaderPresent) warnings.push("402 response omits header-native payment-required challenge");
+  if (res.status === 402 && !challengeConsistency.legacyMirrorPresent) warnings.push("402 response omits legacy x-payment-required mirror");
+  if (res.status === 402 && !challengeConsistency.versionHeaderPresent) warnings.push("402 response omits x-402-version header");
   warnings.push(...challengeConsistency.mismatches);
 
   return {

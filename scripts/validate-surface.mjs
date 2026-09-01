@@ -437,7 +437,7 @@ if (fs.existsSync(preflightLibPath)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: DNS-aware private-host guard missing ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["payment-required", "parseJsonOrBase64Json", "findResponseIntegrityMetadata", "responseIntegrity", "signature-input", "content-digest", "web-bot-auth", "agent-browser-auth", "missingProofFields", "validAfter", "notYetValid", "payment requirements are not valid yet"]) {
+  for (const guard of ["payment-required", "parseJsonOrBase64Json", "findResponseIntegrityMetadata", "responseIntegrity", "signature-input", "content-digest", "web-bot-auth", "agent-browser-auth", "missingProofFields", "validAfter", "notYetValid", "payment requirements are not valid yet", "header-native payment-required challenge", "legacy x-payment-required mirror", "x-402-version header"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: x402 v2/response-integrity preflight preservation missing ${JSON.stringify(guard)}`);
     }
