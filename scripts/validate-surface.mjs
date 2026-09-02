@@ -165,6 +165,18 @@ const docDriftChecks = [
       "Surface B is for NFT Tool Pass holders",
       "Agent-flavored (free read)",
     ],
+    required: [
+      "Surface B first-use contract",
+      "toolsBySlug.<slug>.call",
+      "payment-required",
+      "x-payment-required",
+      "x-402-version",
+      "access.x402.maxAmountRequired",
+      "maximum spend ceiling",
+      "managed wallet/provider",
+      "Authorization: SIWE",
+      "maxAmountRequired: \"0\"",
+    ],
   },
 ];
 
@@ -175,6 +187,11 @@ for (const check of docDriftChecks) {
   for (const phrase of check.forbidden) {
     if (text.includes(phrase)) {
       violations.push(`${check.file}: stale first-use docs phrase still present: ${JSON.stringify(phrase)}`);
+    }
+  }
+  for (const phrase of check.required || []) {
+    if (!text.includes(phrase)) {
+      violations.push(`${check.file}: missing required first-use docs phrase: ${JSON.stringify(phrase)}`);
     }
   }
 }
@@ -420,7 +437,7 @@ if (fs.existsSync(preflightLibPath)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: DNS-aware private-host guard missing ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["payment-required", "parseJsonOrBase64Json", "findResponseIntegrityMetadata", "responseIntegrity", "signature-input", "content-digest", "web-bot-auth", "agent-browser-auth", "missingProofFields", "validAfter", "notYetValid", "payment requirements are not valid yet"]) {
+  for (const guard of ["payment-required", "parseJsonOrBase64Json", "findResponseIntegrityMetadata", "responseIntegrity", "signature-input", "content-digest", "web-bot-auth", "agent-browser-auth", "missingProofFields", "validAfter", "notYetValid", "payment requirements are not valid yet", "header-native payment-required challenge", "legacy x-payment-required mirror", "x-402-version header", "x-402-version header is not 2"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: x402 v2/response-integrity preflight preservation missing ${JSON.stringify(guard)}`);
     }
