@@ -262,8 +262,10 @@ function paymentChallengeConsistency(headers, json) {
   const headerNames = headerPayloads.map(([name]) => name);
   const primaryHeaderPresent = headerNames.includes("payment-required");
   const legacyMirrorPresent = headerNames.includes("x-payment-required") || headerNames.includes("x-402-payment-required");
-  const versionHeaderPresent = Boolean(pickHeader(headers, "x-402-version"));
+  const versionHeader = pickHeader(headers, "x-402-version");
+  const versionHeaderPresent = Boolean(versionHeader);
   if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
+  if (versionHeader != null && String(versionHeader).trim() !== "2") mismatches.push("x-402-version header is not 2");
   if (bodyFingerprint && uniqueFingerprints.size > 0 && !uniqueFingerprints.has(bodyFingerprint)) {
     mismatches.push("payment challenge body disagrees with header challenge");
   }
@@ -274,6 +276,7 @@ function paymentChallengeConsistency(headers, json) {
     primaryHeaderPresent,
     legacyMirrorPresent,
     versionHeaderPresent,
+    versionHeader: versionHeader == null ? null : String(versionHeader),
     bodyMirrorPresent: Boolean(bodyFingerprint),
     consistent: mismatches.length === 0,
     mismatches,
