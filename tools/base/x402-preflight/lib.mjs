@@ -324,6 +324,15 @@ function normalizeRequirement(req) {
   };
 }
 
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function inferToolPass(json, headers) {
   const text = JSON.stringify(json || {}).toLowerCase();
   const auth = pickHeader(headers, "www-authenticate") || "";
@@ -375,6 +384,8 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const challengeConsistency = paymentChallengeConsistency(res.headers, json);
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
+  const requirementResourceHosts = [...new Set(normalized.map(r => hostnameFromResource(r.resource)).filter(Boolean))];
+  const resourceHostMismatches = requirementResourceHosts.filter(host => host !== url.hostname.toLowerCase());
   const warnings = [];
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
@@ -383,6 +394,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (res.status === 402 && !challengeConsistency.primaryHeaderPresent) warnings.push("402 response omits header-native payment-required challenge");
   if (res.status === 402 && !challengeConsistency.legacyMirrorPresent) warnings.push("402 response omits legacy x-payment-required mirror");
   if (res.status === 402 && !challengeConsistency.versionHeaderPresent) warnings.push("402 response omits x-402-version header");
+  if (resourceHostMismatches.length > 0) warnings.push("one or more payment requirement resource hosts differ from the probed endpoint host");
   warnings.push(...challengeConsistency.mismatches);
 
   return {
@@ -417,6 +429,9 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       bodyBytes: text.length,
       bodyJson: Boolean(json),
       challengeConsistency,
+      probedResourceHost: url.hostname.toLowerCase(),
+      requirementResourceHosts,
+      resourceHostMismatches,
       responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
