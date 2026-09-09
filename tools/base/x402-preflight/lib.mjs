@@ -353,6 +353,28 @@ function amountToUsdc(amount) {
   }
 }
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function fingerprintRequirement(req) {
+  const bound = {
+    scheme: req.scheme ?? null,
+    network: req.network ?? null,
+    asset: req.asset == null ? null : String(req.asset).toLowerCase(),
+    payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
+    maxAmountRequired: req.maxAmountRequired ?? null,
+    resource: req.resource ?? null,
+    expiresAt: req.expiresAt ?? null,
+    validAfter: req.validAfter ?? null,
+  };
+  return Buffer.from(canonicalJson(bound)).toString("base64url");
+}
+
 export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const url = await assertSafeUrl(rawUrl);
   const controller = new AbortController();
@@ -386,6 +408,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
   const requirementResourceHosts = [...new Set(normalized.map(r => hostnameFromResource(r.resource)).filter(Boolean))];
   const resourceHostMismatches = requirementResourceHosts.filter(host => host !== url.hostname.toLowerCase());
+  const requirementFingerprints = normalized.map(fingerprintRequirement);
   const warnings = [];
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
@@ -432,6 +455,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       probedResourceHost: url.hostname.toLowerCase(),
       requirementResourceHosts,
       resourceHostMismatches,
+      requirementFingerprints,
       responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
