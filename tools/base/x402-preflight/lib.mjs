@@ -408,8 +408,15 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
   const requirementResourceHosts = [...new Set(normalized.map(r => hostnameFromResource(r.resource)).filter(Boolean))];
   const resourceHostMismatches = requirementResourceHosts.filter(host => host !== url.hostname.toLowerCase());
+  const missingResourceBindings = normalized.filter(r => !r.resource).length;
+  const unparsableResourceBindings = normalized.filter(r => r.resource && hostnameFromResource(r.resource) == null).length;
   const requirementFingerprints = normalized.map(fingerprintRequirement);
   const warnings = [];
+  if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
+  if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset");
+  if (normalized.some(r => !r.payTo)) warnings.push("one or more payment requirements omit payTo recipient");
+  if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
+  if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
   if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
@@ -455,6 +462,8 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       probedResourceHost: url.hostname.toLowerCase(),
       requirementResourceHosts,
       resourceHostMismatches,
+      missingResourceBindings,
+      unparsableResourceBindings,
       requirementFingerprints,
       responseIntegrity: responseIntegrity ?? { present: false },
     },
