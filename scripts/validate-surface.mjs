@@ -178,6 +178,19 @@ const docDriftChecks = [
       "maxAmountRequired: \"0\"",
     ],
   },
+  {
+    file: "tools/axiom/axiom-whale-alerts/README.md",
+    forbidden: [
+      "whale dumped",
+      "sell-side",
+      "dumper just hit",
+    ],
+    required: [
+      "liquidity-outflow review",
+      "not a recommendation or position call",
+      "route matched events for review",
+    ],
+  },
 ];
 
 for (const check of docDriftChecks) {
