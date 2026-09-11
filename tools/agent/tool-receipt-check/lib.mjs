@@ -81,7 +81,7 @@ export function isUnsafeResolvedAddress(address) {
 }
 
 export async function assertSafeManifestHost(urlString) {
-  const url = assertCanonicalManifestUrl(urlString);
+  const url = assertSafePublicHttpsUrl(urlString, "manifestUrl");
   let records;
   try {
     records = await dnsLookup(url.hostname, { all: true, verbatim: false });
@@ -100,21 +100,32 @@ function inferSlugFromManifestUrl(url) {
   return m ? m[1] : null;
 }
 
-function assertCanonicalManifestUrl(urlString) {
+function assertSafePublicHttpsUrl(urlString, label = "url") {
   const url = new URL(urlString);
-  if (url.protocol !== "https:") throw error("manifestUrl must use https://", "https_required");
-  if (url.origin !== CLAWBOTS_ORIGIN) {
-    throw error("manifestUrl must use the canonical clawbots.org origin", "manifest_origin_mismatch");
-  }
-  if (url.search || url.hash || !url.toString().startsWith(CLAWBOTS_WELL_KNOWN_PREFIX) || !url.pathname.endsWith(".json")) {
-    throw error("manifestUrl must be a canonical /.well-known/ai-tool/<slug>.json URL", "manifest_url_not_canonical");
-  }
+  if (url.protocol !== "https:") throw error(`${label} must use https://`, "https_required");
+  if (url.username || url.password) throw error(`${label} must not include credentials`, "url_credentials_not_allowed");
   return url;
+}
+
+function manifestUrlCanonicality(urlString, slug = null) {
+  try {
+    const url = assertSafePublicHttpsUrl(urlString, "manifestUrl");
+    if (url.search || url.hash || !url.pathname.endsWith(".json")) return false;
+    if (url.origin === CLAWBOTS_ORIGIN) {
+      if (!url.toString().startsWith(CLAWBOTS_WELL_KNOWN_PREFIX)) return false;
+      if (slug && url.pathname !== `/.well-known/ai-tool/${slug}.json`) return false;
+    } else if (!url.pathname.includes("/.well-known/ai-tool/") && !url.pathname.endsWith("/ai-tool.json")) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function manifestUrlForInput(input) {
   if (input.manifestUrl) {
-    return assertCanonicalManifestUrl(input.manifestUrl).toString();
+    return assertSafePublicHttpsUrl(input.manifestUrl, "manifestUrl").toString();
   }
   if (!input.slug) throw error("provide either slug or manifestUrl", "missing_locator");
   return `${CLAWBOTS_ORIGIN}/.well-known/ai-tool/${input.slug}.json`;
@@ -268,7 +279,7 @@ function canonicalHexProblems({ manifestHash, onChain }) {
   return problems;
 }
 
-export function canonicalEndpointProblems({ endpoint, slug }) {
+export function endpointReceiptProblems({ endpoint, slug, manifestUrl = null }) {
   const problems = [];
   if (!endpoint) {
     problems.push("manifest has no callable endpoint");
@@ -282,14 +293,40 @@ export function canonicalEndpointProblems({ endpoint, slug }) {
     return problems;
   }
   if (url.protocol !== "https:") problems.push("manifest endpoint must use https://");
-  if (url.origin !== CLAWBOTS_ORIGIN) problems.push("manifest endpoint must use the canonical clawbots.org origin");
+  if (url.username || url.password) problems.push("manifest endpoint must not include credentials");
   if (url.search || url.hash) problems.push("manifest endpoint must not include query or fragment data");
-  if (slug && url.pathname !== `/api/tools/${slug}`) {
-    problems.push("manifest endpoint path does not match /api/tools/<slug>");
-  } else if (!slug && !url.pathname.startsWith("/api/tools/")) {
-    problems.push("manifest endpoint path must live under /api/tools/");
+
+  let manifestOrigin = null;
+  try { manifestOrigin = manifestUrl ? new URL(manifestUrl).origin : null; } catch {}
+  if (manifestOrigin && url.origin !== manifestOrigin) problems.push("manifest endpoint origin differs from manifest URL origin");
+
+  if (url.origin === CLAWBOTS_ORIGIN) {
+    if (slug && url.pathname !== `/api/tools/${slug}`) {
+      problems.push("manifest endpoint path does not match /api/tools/<slug>");
+    } else if (!slug && !url.pathname.startsWith("/api/tools/")) {
+      problems.push("manifest endpoint path must live under /api/tools/");
+    }
   }
   return problems;
+}
+
+export function canonicalEndpointProblems({ endpoint, slug }) {
+  return endpointReceiptProblems({ endpoint, slug, manifestUrl: CLAWBOTS_ORIGIN });
+}
+
+async function assertSafeEndpointHost(urlString) {
+  const url = assertSafePublicHttpsUrl(urlString, "endpoint");
+  let records;
+  try {
+    records = await dnsLookup(url.hostname, { all: true, verbatim: false });
+  } catch (err) {
+    throw error(`endpoint host DNS lookup failed: ${err.message}`, "endpoint_dns_lookup_failed", 400);
+  }
+  const unsafe = records.find(record => isUnsafeResolvedAddress(record.address));
+  if (unsafe) {
+    throw error("endpoint host resolves to a private, loopback, link-local, multicast, or reserved address", "unsafe_endpoint_host", 400);
+  }
+  return { url, records };
 }
 
 export function extractEndpointRequirements(status, headers, json) {
@@ -356,6 +393,7 @@ async function probeEndpoint(endpoint, timeoutMs, manifest = null) {
   const started = Date.now();
   const body = exampleBodyFromManifest(manifest);
   try {
+    await assertSafeEndpointHost(endpoint);
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
@@ -425,7 +463,7 @@ export async function checkToolReceipt(input = {}) {
   const problems = [];
   if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
   problems.push(...canonicalHexProblems({ manifestHash, onChain }));
-  problems.push(...canonicalEndpointProblems({ endpoint, slug }));
+  problems.push(...endpointReceiptProblems({ endpoint, slug, manifestUrl }));
   if (!manifestCreator) problems.push("manifest has no creator address to compare against the ToolRegistry creator");
   if (toolId && !onChain) problems.push("toolId has no registry config");
   if (onChain && !metadataMatches) problems.push("on-chain metadataURI differs from checked manifest URL");
@@ -467,10 +505,10 @@ export async function checkToolReceipt(input = {}) {
       registryCall: toolId ? "getToolConfig(uint256)" : "not attempted; no toolId supplied or present in manifest",
       predicateCall: onChain?.accessPredicate ? "getCollections(uint256)" : "not attempted; no access predicate",
       manifestBytes: manifestFetch.bytes,
-      manifestUrlCanonical: true,
+      manifestUrlCanonical: manifestUrlCanonicality(manifestUrl, slug),
       manifestTextCanonical: true,
       toolPassCollection: TOOL_PASS_COLLECTION,
-      endpointCanonical: canonicalEndpointProblems({ endpoint, slug }).length === 0,
+      endpointCanonical: endpointReceiptProblems({ endpoint, slug, manifestUrl }).length === 0,
       creatorAuthoritative: Boolean(onChain && manifestCreator && creatorMatchesOnChain),
     },
   };
