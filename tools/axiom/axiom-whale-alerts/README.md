@@ -6,14 +6,14 @@ The live callable path is `https://www.clawbots.org/api/tools/axiom-whale-alerts
 
 ## Why this exists
 
-Anyone can watch big ERC-20 Transfer events. The value here is the **inline cohort tag** — agents want to route on *"whale dumped"* vs *"whale added LP"* vs *"new wallet just got airdropped"*, not on raw log noise.
+Anyone can watch big ERC-20 Transfer events. The value here is the **inline cohort tag**: agents can sort large transfers into review queues such as liquidity-outflow, LP movement, or new-wallet receipt without turning the feed into trading instructions.
 
-Every emitted event carries one of seven cohort labels:
+Every emitted event carries one of seven cohort labels. The legacy `dumper` label is a classifier bucket for transfers into known liquidity venues, not a recommendation or position call.
 
 | Cohort              | Trigger |
 |---------------------|---------|
 | `staker`            | Destination is the StakedAxiom ERC-4626 vault |
-| `dumper`            | Destination is a known DEX pair / pool singleton (sell-side) |
+| `dumper`            | Destination is a known DEX pair / pool singleton for liquidity-outflow review |
 | `LP-add`            | Source is a known LP NonfungiblePositionManager (mint side) |
 | `LP-remove`         | Source is a DEX pair, destination is a position manager |
 | `new-wallet`        | Recipient has zero prior tx history (first ever transaction) |
@@ -109,7 +109,7 @@ Tool Pass holders can call the same endpoint with the SIWE holder authorization 
                 └──────────────────────────────────────┘
 ```
 
-- **Live-fetch model**, not snapshot. Whale events are time-sensitive — a 24h-old snapshot is useless for a "dumper just hit" alert.
+- **Live-fetch model**, not snapshot. Whale events are time-sensitive; agents should carry their own polling watermark and route matched events for review while the evidence is fresh.
 - 30s in-memory cache per `thresholdUsd` to flatten request spikes.
 - All onchain reads use the zero-dep raw `fetch` + JSON-RPC pattern. The new-wallet check and per-block timestamp lookups are **batched** in a single `rpcBatch()` call to stay friendly to the public Base RPC.
 - `discoveredPairs` exposes which addresses the classifier treated as "the pool" — useful to audit when the DEX architecture changes (e.g. Uniswap V3 → V4 singleton).
