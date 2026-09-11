@@ -11,6 +11,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
+const MAX_BODY_BYTES = 262_144;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
 
@@ -353,6 +354,49 @@ function amountToUsdc(amount) {
   }
 }
 
+async function readBodyWithCap(res, maxBytes = MAX_BODY_BYTES) {
+  if (!res.body?.getReader) {
+    const fallback = await res.text();
+    return {
+      text: fallback.slice(0, maxBytes),
+      truncated: fallback.length > maxBytes,
+      bytesRead: Math.min(fallback.length, maxBytes),
+    };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks = [];
+  let bytesRead = 0;
+  let truncated = false;
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const nextBytes = value?.byteLength ?? 0;
+      if (bytesRead + nextBytes > maxBytes) {
+        const allowed = Math.max(0, maxBytes - bytesRead);
+        if (allowed > 0) chunks.push(value.slice(0, allowed));
+        bytesRead = maxBytes;
+        truncated = true;
+        await reader.cancel();
+        break;
+      }
+      chunks.push(value);
+      bytesRead += nextBytes;
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+
+  return {
+    text: chunks.map(chunk => decoder.decode(chunk, { stream: true })).join("") + decoder.decode(),
+    truncated,
+    bytesRead,
+  };
+}
+
 function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") {
@@ -383,6 +427,8 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
 
   let res;
   let text = "";
+  let bodyTruncated = false;
+  let bodyBytesRead = 0;
   try {
     res = await fetch(url, {
       method,
@@ -391,7 +437,10 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       headers: method === "POST" ? { accept: "application/json", "content-type": "application/json" } : { accept: "application/json" },
       body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
     });
-    text = await res.text();
+    const bodyResult = await readBodyWithCap(res);
+    text = bodyResult.text;
+    bodyTruncated = bodyResult.truncated;
+    bodyBytesRead = bodyResult.bytesRead;
   } catch (err) {
     const e = new Error(err.name === "AbortError" ? "preflight timed out" : `preflight failed: ${err.message}`);
     e.httpStatus = err.name === "AbortError" ? 504 : 502;
@@ -424,6 +473,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (res.status === 402 && !challengeConsistency.primaryHeaderPresent) warnings.push("402 response omits header-native payment-required challenge");
   if (res.status === 402 && !challengeConsistency.legacyMirrorPresent) warnings.push("402 response omits legacy x-payment-required mirror");
   if (res.status === 402 && !challengeConsistency.versionHeaderPresent) warnings.push("402 response omits x-402-version header");
+  if (bodyTruncated) warnings.push("response body exceeded safe preflight read cap and was truncated");
   if (resourceHostMismatches.length > 0) warnings.push("one or more payment requirement resource hosts differ from the probed endpoint host");
   warnings.push(...challengeConsistency.mismatches);
 
@@ -457,6 +507,9 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
         "www-authenticate",
       ].filter(h => pickHeader(res.headers, h)),
       bodyBytes: text.length,
+      bodyBytesRead,
+      bodyTruncated,
+      maxBodyBytes: MAX_BODY_BYTES,
       bodyJson: Boolean(json),
       challengeConsistency,
       probedResourceHost: url.hostname.toLowerCase(),
