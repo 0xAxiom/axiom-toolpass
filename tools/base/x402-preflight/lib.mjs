@@ -8,6 +8,7 @@
  */
 
 import { lookup as dnsLookup } from "node:dns/promises";
+import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
@@ -405,8 +406,8 @@ function canonicalJson(value) {
   return JSON.stringify(value ?? null);
 }
 
-function fingerprintRequirement(req) {
-  const bound = {
+function signingBoundRequirementFields(req) {
+  return {
     scheme: req.scheme ?? null,
     network: req.network ?? null,
     asset: req.asset == null ? null : String(req.asset).toLowerCase(),
@@ -416,7 +417,14 @@ function fingerprintRequirement(req) {
     expiresAt: req.expiresAt ?? null,
     validAfter: req.validAfter ?? null,
   };
-  return Buffer.from(canonicalJson(bound)).toString("base64url");
+}
+
+function fingerprintRequirement(req) {
+  return Buffer.from(canonicalJson(signingBoundRequirementFields(req))).toString("base64url");
+}
+
+function hashRequirement(req) {
+  return createHash("sha256").update(canonicalJson(signingBoundRequirementFields(req))).digest("hex");
 }
 
 export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
@@ -460,6 +468,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const missingResourceBindings = normalized.filter(r => !r.resource).length;
   const unparsableResourceBindings = normalized.filter(r => r.resource && hostnameFromResource(r.resource) == null).length;
   const requirementFingerprints = normalized.map(fingerprintRequirement);
+  const requirementHashesSha256 = normalized.map(hashRequirement);
   const warnings = [];
   if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
   if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset");
@@ -518,6 +527,8 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       missingResourceBindings,
       unparsableResourceBindings,
       requirementFingerprints,
+      requirementHashesSha256,
+      requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
       responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
