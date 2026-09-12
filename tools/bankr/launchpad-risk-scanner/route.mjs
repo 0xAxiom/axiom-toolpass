@@ -27,8 +27,8 @@ export const tool = {
   version:     "1.0.0",
   displayName: "Launchpad Token Risk Scanner",
   description:
-    "Composite risk analysis for launchpad tokens (Bankr, Clanker, etc.). Aggregates deployer track record (win rate, total launches, avg mcap), holder concentration (top-10 wallet share), liquidity depth and volume-to-liquidity ratio, social signal presence, and trading activity into a 0-100 risk score with per-signal breakdown. Trading agents use this to vet tokens before entry — one $1 call replaces 10+ individual lookups.",
-  category: "defi",
+    "Composite risk analysis for launchpad tokens (Bankr, Clanker, etc.). Aggregates deployer track record (win rate, total launches, avg mcap), holder concentration (top-10 wallet share), liquidity depth and volume-to-liquidity ratio, social signal presence, and trading activity into a 0-100 risk score with per-signal breakdown. Trading agents use this to inspect tokens before further review — one $1 call replaces 10+ individual lookups.",
+  category: "bankr",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["bankr", "launchpad", "risk", "token", "due-diligence", "base", "defi"],
 
