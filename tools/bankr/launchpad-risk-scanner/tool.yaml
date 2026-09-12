@@ -21,7 +21,7 @@ tags:
 pricing:
   x402:
     usdc: "1.00"
-    network: base
+    network: eip155:8453
 
 access:
   mode: paid

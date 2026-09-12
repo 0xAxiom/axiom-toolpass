@@ -109,6 +109,9 @@ for (const lane of fs.readdirSync(TOOLS)) {
       if (yamlCategory && yamlCategory !== lane) {
         violations.push(`${lane}/${slug}/tool.yaml: category is ${JSON.stringify(yamlCategory)}, expected lane ${JSON.stringify(lane)}`);
       }
+      if (/^\s*network:\s*["']?base["']?\s*$/m.test(yaml)) {
+        violations.push(`${lane}/${slug}/tool.yaml: x402 network metadata must use CAIP-2 eip155:8453, not legacy base`);
+      }
     }
   }
 }
