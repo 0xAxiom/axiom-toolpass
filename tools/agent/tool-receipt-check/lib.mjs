@@ -161,6 +161,45 @@ async function rpcCall({ abi, to, functionName, args = [], timeoutMs = 8_000 }) 
   throw error(`Base RPC call failed: ${lastError?.message || "unknown"}`, "rpc_failed", 502);
 }
 
+export async function readBodyWithCap(res, maxBytes = MAX_MANIFEST_BYTES) {
+  if (!res.body?.getReader) {
+    const fallback = await res.text();
+    const fallbackBytes = new TextEncoder().encode(fallback);
+    return {
+      text: new TextDecoder().decode(fallbackBytes.slice(0, maxBytes)),
+      bytes: Math.min(fallbackBytes.length, maxBytes),
+      bodyTruncated: fallbackBytes.length > maxBytes,
+      maxBytes,
+    };
+  }
+
+  const reader = res.body.getReader();
+  const chunks = [];
+  let bytes = 0;
+  let bodyTruncated = false;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+    const remaining = maxBytes - bytes;
+    if (remaining > 0) {
+      chunks.push(chunk.slice(0, remaining));
+      bytes += Math.min(chunk.byteLength, remaining);
+    }
+    if (chunk.byteLength > remaining) {
+      bodyTruncated = true;
+      try { await reader.cancel(); } catch {}
+      break;
+    }
+  }
+  return {
+    text: new TextDecoder().decode(Buffer.concat(chunks, bytes)),
+    bytes,
+    bodyTruncated,
+    maxBytes,
+  };
+}
+
 async function fetchJson(url, timeoutMs) {
   const started = Date.now();
   const res = await fetch(url, {
@@ -168,10 +207,10 @@ async function fetchJson(url, timeoutMs) {
     redirect: "manual",
     signal: AbortSignal.timeout(timeoutMs),
   });
-  const text = await res.text();
-  const bytes = new TextEncoder().encode(text).length;
+  const { text, bytes, bodyTruncated, maxBytes } = await readBodyWithCap(res, MAX_MANIFEST_BYTES);
   const textIssues = [];
   if (res.status >= 300 && res.status < 400) textIssues.push("manifest redirected; refusing non-terminal metadata response");
+  if (bodyTruncated) textIssues.push(`manifest response body exceeded ${maxBytes} byte safety cap`);
   if (bytes > MAX_MANIFEST_BYTES) textIssues.push("manifest exceeds 1 MiB safety cap");
   if (text.startsWith("\uFEFF")) textIssues.push("manifest contains UTF-8 BOM");
   if (text !== text.normalize("NFC")) textIssues.push("manifest is not NFC-normalized");
@@ -182,6 +221,8 @@ async function fetchJson(url, timeoutMs) {
     ok: res.ok,
     contentType: res.headers.get("content-type"),
     bytes,
+    bodyTruncated,
+    maxBytes,
     latencyMs: Date.now() - started,
     json,
     textIssues,
