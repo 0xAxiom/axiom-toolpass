@@ -6,7 +6,7 @@ description: >
   Aggregates deployer track record, holder concentration, liquidity depth,
   and social signals into a 0-100 risk score with per-signal breakdown.
   One $1 call replaces 10+ individual lookups.
-category: defi
+category: bankr
 lane: bankr
 owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 tags:

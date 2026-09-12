@@ -31,7 +31,7 @@ export const tool = {
   displayName: "Normie Identity",
   description:
     "Normie persona lookup. Given a Normies NFT tokenId (0-9999), returns persona name, type (Human/Cat/Alien/Agent), and visual traits. Free tier returns identity basics. Premium tier ($0.002 USDC or AXIOM Tool Pass) adds the full agent persona: backstory, greeting, personality traits, communication style, and quirks. Data sourced from api.normies.art with a 5-minute upstream cache.",
-  category: "identity",
+  category: "normies",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["normies", "nft", "identity", "persona", "erc-8004", "agent", "x402", "base"],
 

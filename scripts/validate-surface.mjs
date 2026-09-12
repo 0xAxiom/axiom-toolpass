@@ -89,6 +89,27 @@ for (const lane of fs.readdirSync(TOOLS)) {
       ].filter(Boolean).join(" + ");
       violations.push(`${lane}/${slug}/route.mjs: missing export ${missing} (or add STATUS.md if scaffold/needs-adapter)`);
     }
+
+    // Lane/category drift guard. The directory lane is the Surface B routing
+    // contract; buyer-facing route descriptors and operator metadata must not
+    // invent parallel singleton categories such as "defi" that hide the real
+    // lane from agents reading generated catalogs.
+    const routeCategory = src.match(/\bcategory:\s*["']([^"']+)["']/)?.[1];
+    if (routeCategory && routeCategory !== lane) {
+      violations.push(`${lane}/${slug}/route.mjs: tool.category is ${JSON.stringify(routeCategory)}, expected lane ${JSON.stringify(lane)}`);
+    }
+
+    if (hasYaml) {
+      const yaml = fs.readFileSync(yamlPath, "utf8");
+      const yamlLane = yaml.match(/^lane:\s*["']?([^"'\s#]+)["']?/m)?.[1];
+      const yamlCategory = yaml.match(/^category:\s*["']?([^"'\s#]+)["']?/m)?.[1];
+      if (yamlLane && yamlLane !== lane) {
+        violations.push(`${lane}/${slug}/tool.yaml: lane is ${JSON.stringify(yamlLane)}, expected ${JSON.stringify(lane)}`);
+      }
+      if (yamlCategory && yamlCategory !== lane) {
+        violations.push(`${lane}/${slug}/tool.yaml: category is ${JSON.stringify(yamlCategory)}, expected lane ${JSON.stringify(lane)}`);
+      }
+    }
   }
 }
 

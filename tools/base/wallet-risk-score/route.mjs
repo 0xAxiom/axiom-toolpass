@@ -26,7 +26,7 @@ export const tool = {
   displayName: "Wallet Risk Score",
   description:
     "Wallet risk scoring for agent-to-agent trust decisions on Base. Analyzes ETH balance, transaction count, token transfer activity, contract-vs-EOA status, ENS ownership, and known Blockscout labels to produce a 0-100 risk score with flags and positives. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
-  category: "security",
+  category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["wallet", "risk", "trust", "base", "security"],
 
