@@ -27,7 +27,7 @@ export const tool = {
   displayName: "Agent Cert Check",
   description:
     "Live on-chain AgentCheck certification status for any Base address. Queries the AgentCheck registry (0x803A) at call time — not a cached snapshot — returning isCertified, certHash, and batteryHash as of the current block. Use this to gate agent-to-agent interactions on real-time trust state rather than a stale grade. Free.",
-  category: "security",
+  category: "agent",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["agent", "cert", "trust", "agentcheck", "base", "free"],
 

@@ -26,7 +26,7 @@ export const tool = {
   displayName: "Portfolio Rebalance Advisor",
   description:
     "Portfolio analysis and rebalancing suggestions for any wallet on Base. Reads all token holdings, evaluates concentration risk, identifies missing stablecoin/core positions, and suggests rebalancing moves. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
-  category: "defi",
+  category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["portfolio", "rebalance", "defi", "base", "risk-management"],
 

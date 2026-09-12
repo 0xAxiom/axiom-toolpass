@@ -26,7 +26,7 @@ export const tool = {
   displayName: "Token Due Diligence",
   description:
     "Token safety and quality analysis on Base. Checks holder concentration, verification status, transfer activity, top holder distribution, and red flags. Returns a 0-100 safety score with verdict (likely_safe/moderate_risk/high_risk/avoid). 2min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
-  category: "security",
+  category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["token", "due-diligence", "safety", "base", "defi"],
 
