@@ -43,7 +43,7 @@ export const tool = {
   displayName: "ENS Resolver",
   description:
     "Batch ENS name/address resolution on Ethereum mainnet. Forward: ENS name (.eth etc) → address (up to 20 names). Reverse: Ethereum address → primary ENS name. Also returns avatar URL when available. Free — no payment required. Handles .eth names and any ENS subdomain.",
-  category: "infra",
+  category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["ens", "ethereum", "identity", "resolver", "address", "free"],
 

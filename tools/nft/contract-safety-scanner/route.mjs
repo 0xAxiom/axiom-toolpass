@@ -26,7 +26,7 @@ export const tool = {
   displayName: "Contract Safety Scanner",
   description:
     "Smart contract safety analysis on Base. Checks verification status, EIP-1967 proxy patterns, admin/owner functions, upgrade capabilities, self-destruct risk, and bytecode size. Returns a 0-100 safety score with risks + positives. $0.10 USDC per call; AXIOM Tool Pass holders get free access.",
-  category: "security",
+  category: "nft",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["contract", "security", "audit", "base", "proxy-detection"],
 

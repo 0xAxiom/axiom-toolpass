@@ -26,7 +26,7 @@ export const tool = {
   displayName: "TX Decoder",
   description:
     "Decode any Base transaction by hash. Returns the decoded function call (method name + parameters), token transfers (ERC-20/ERC-721/ERC-1155), ETH value sent, gas used, and a plain-English summary of what happened. Free. 60s cache.",
-  category: "blockchain",
+  category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["base", "transaction", "decoder", "evm", "token-transfers", "debug"],
 
