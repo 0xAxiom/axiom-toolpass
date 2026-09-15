@@ -249,16 +249,27 @@ function canonicalPaymentRequirements(value) {
   })));
 }
 
+function challengeVersionFromPayload(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value.x402Version ?? value.version ?? value.x402?.version ?? null;
+}
+
 function paymentChallengeConsistency(headers, json) {
   const headerPayloads = [
     ["payment-required", pickHeader(headers, "payment-required")],
     ["x-payment-required", pickHeader(headers, "x-payment-required")],
     ["x-402-payment-required", pickHeader(headers, "x-402-payment-required")],
   ].filter(([, value]) => value);
-  const fingerprints = headerPayloads
-    .map(([name, value]) => [name, canonicalPaymentRequirements(parseJsonOrBase64Json(value))])
+  const parsedHeaderPayloads = headerPayloads.map(([name, value]) => [name, parseJsonOrBase64Json(value)]);
+  const fingerprints = parsedHeaderPayloads
+    .map(([name, value]) => [name, canonicalPaymentRequirements(value)])
     .filter(([, fp]) => fp);
   const bodyFingerprint = canonicalPaymentRequirements(json);
+  const payloadVersions = [
+    ...parsedHeaderPayloads.map(([, value]) => challengeVersionFromPayload(value)),
+    challengeVersionFromPayload(json),
+  ].filter(value => value != null && value !== "").map(String);
+  const uniquePayloadVersions = [...new Set(payloadVersions)];
   const uniqueFingerprints = new Set(fingerprints.map(([, fp]) => fp));
   const mismatches = [];
   const headerNames = headerPayloads.map(([name]) => name);
@@ -271,6 +282,12 @@ function paymentChallengeConsistency(headers, json) {
   if (bodyFingerprint && uniqueFingerprints.size > 0 && !uniqueFingerprints.has(bodyFingerprint)) {
     mismatches.push("payment challenge body disagrees with header challenge");
   }
+  if (versionHeader != null && uniquePayloadVersions.some(version => version.trim() !== String(versionHeader).trim())) {
+    mismatches.push("payment challenge payload version disagrees with x-402-version header");
+  }
+  if (uniquePayloadVersions.length > 1) {
+    mismatches.push("payment challenge payload versions disagree");
+  }
   return {
     primaryHeader: headerPayloads[0]?.[0] ?? null,
     headerNames,
@@ -279,6 +296,7 @@ function paymentChallengeConsistency(headers, json) {
     legacyMirrorPresent,
     versionHeaderPresent,
     versionHeader: versionHeader == null ? null : String(versionHeader),
+    payloadVersions: uniquePayloadVersions,
     bodyMirrorPresent: Boolean(bodyFingerprint),
     consistent: mismatches.length === 0,
     mismatches,
