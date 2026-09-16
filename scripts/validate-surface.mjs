@@ -131,6 +131,31 @@ if (fs.existsSync(agenticToolsDir)) {
 // or described the pre-gating/all-free migration state after production gates
 // were live. Keep the repo docs aligned with /api/manifest as the source of
 // executable method, body, payment, Tool Pass, and ERC-8257 metadata.
+const runtimeSentinelChecks = [
+  {
+    file: "tools/base/x402-preflight/lib.mjs",
+    required: [
+      "payment challenge payload version disagrees with x-402-version header",
+      "payment challenge payload versions disagree",
+      "payloadVersions",
+    ],
+  },
+];
+
+for (const check of runtimeSentinelChecks) {
+  const filePath = path.join(ROOT, check.file);
+  if (!fs.existsSync(filePath)) {
+    violations.push(`${check.file}: missing runtime safety sentinel file`);
+    continue;
+  }
+  const text = fs.readFileSync(filePath, "utf8");
+  for (const phrase of check.required || []) {
+    if (!text.includes(phrase)) {
+      violations.push(`${check.file}: missing runtime safety sentinel: ${JSON.stringify(phrase)}`);
+    }
+  }
+}
+
 const docDriftChecks = [
   {
     file: "surface.yaml",
