@@ -151,6 +151,19 @@ Spec references are supporting evidence, not the consumer contract. For ERC-8257
 
 Buyer examples must preserve the custody boundary as part of the architecture. Paid x402 docs should tell callers to parse the header-native challenge before signing, point callers at managed wallet/provider, Bankr, browser-wallet, or local-signer paths the agent is already authorized to use, then require an explicit maximum spend ceiling, `maxAmountRequired` comparison, approved `network`/`asset`/`payTo`/`resource` binding, response-integrity metadata preservation, and EIP-3009 `validAfter` clock-skew handling before any payment proof is signed. Do not introduce raw-private-key-shaped examples into first-use docs just to make a snippet runnable.
 
+### Tool SDK parity and usage reporting
+
+Surface B callers can discover tools by slug, by ERC-8257 id, or through SDK-level catalogs. Reporting must therefore use a composite key instead of a single ambiguous string:
+
+- `toolChainId`: the CAIP-2 chain for the ToolRegistry entry, currently `eip155:8453` for Base.
+- `toolRegistryAddress`: the ToolRegistry contract address used for the on-chain receipt.
+- `toolOnchainId`: the ERC-8257 id from `toolsBySlug.<slug>.onChain.toolId` or `toolsByOnChainId.<toolOnchainId>`.
+- `toolSlug`: the stable callable slug that maps to `https://www.clawbots.org/api/tools/<slug>`.
+
+Client CLIs should accept an explicit `--tool-ref` that can be either a slug such as `gas-oracle` or an on-chain id such as `116`, then resolve it through `/api/manifest` before calling or reporting. Servers must not treat the caller's `--tool-ref` as the reporting identity. The adapter should report the resolved composite key above, together with the x402 settlement or Tool Pass identity receipt, so SDK integrations can reconcile slug-level UX with registry-level accounting.
+
+Usage reporting is an adapter side effect, not handler business logic. The request is complete only after the adapter has awaited payment verification, settlement/reporting, and any Tool Pass usage/report receipts that matter to future audits. If Tool SDK semantics change, add a compatibility harness in the website checkout that resolves a representative slug and on-chain id through `/api/manifest`, calls the route, and proves the resolved reporting key matches the live manifest before publishing compatibility claims.
+
 Decision-support tools must also preserve the advice boundary. Surface B may sell bounded evidence retrieval: risk scores, source receipts, narrative state, wallet facts, ERC-8257 manifests, and x402 quotes. It must not sell instructions to buy, sell, hold, enter, exit, front-run, ape, or accumulate. Descriptors, examples, and handler-visible hints should frame outputs as research evidence for caller review, not as trading recommendations or financial advice.
 
 ## Streaming and completion boundary
