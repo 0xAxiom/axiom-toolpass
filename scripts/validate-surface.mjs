@@ -402,6 +402,19 @@ if (fs.existsSync(architecturePath)) {
   if (!architecture.includes("managed wallet/provider") || !architecture.includes("maximum spend ceiling") || !architecture.includes("maxAmountRequired") || !architecture.includes("payTo") || !architecture.includes("resource") || !architecture.includes("response-integrity") || !architecture.includes("validAfter") || !architecture.includes("raw-private-key-shaped examples")) {
     violations.push("docs/ARCHITECTURE.md: payment architecture must preserve buyer custody boundaries, spend caps, requirement binding, response-integrity metadata, and validAfter handling");
   }
+  const architectureToolSdkParitySentinels = [
+    "Tool SDK parity and usage reporting",
+    "toolChainId",
+    "toolRegistryAddress",
+    "toolOnchainId",
+    "--tool-ref",
+    "Servers must not treat the caller's `--tool-ref` as the reporting identity",
+    "awaited payment verification, settlement/reporting",
+    "compatibility harness in the website checkout",
+  ];
+  if (architectureToolSdkParitySentinels.some(sentinel => !architecture.includes(sentinel))) {
+    violations.push("docs/ARCHITECTURE.md: Tool SDK parity docs must name composite reporting keys, --tool-ref resolution, awaited settlement/reporting, and a website compatibility harness");
+  }
   const architectureAdviceBoundarySentinels = [
     "Decision-support tools must also preserve the advice boundary",
     "It must not sell instructions to buy, sell, hold, enter, exit, front-run, ape, or accumulate",
