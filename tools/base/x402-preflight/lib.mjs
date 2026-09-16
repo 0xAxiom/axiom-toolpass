@@ -338,6 +338,7 @@ function normalizeRequirement(req) {
     validAfterMs,
     expired: expiresAtMs == null ? null : expiresAtMs <= nowMs,
     notYetValid: validAfterMs == null ? null : validAfterMs > nowMs,
+    invalidTimingWindow: expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs,
     mimeType: req.mimeType ?? null,
     outputSchema: req.outputSchema ? true : false,
     rawKeys: Object.keys(req).sort(),
@@ -497,6 +498,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
   if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
   if (normalized.some(r => r.validAfter != null && r.validAfterMs == null)) warnings.push("one or more payment requirement validAfter values could not be parsed");
+  if (normalized.some(r => r.invalidTimingWindow === true)) warnings.push("one or more payment requirements have validAfter greater than or equal to expiresAt");
   if (res.status === 402 && !challengeConsistency.primaryHeaderPresent) warnings.push("402 response omits header-native payment-required challenge");
   if (res.status === 402 && !challengeConsistency.legacyMirrorPresent) warnings.push("402 response omits legacy x-payment-required mirror");
   if (res.status === 402 && !challengeConsistency.versionHeaderPresent) warnings.push("402 response omits x-402-version header");
@@ -544,6 +546,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       resourceHostMismatches,
       missingResourceBindings,
       unparsableResourceBindings,
+      invalidTimingWindowCount: normalized.filter(r => r.invalidTimingWindow === true).length,
       requirementFingerprints,
       requirementHashesSha256,
       requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
