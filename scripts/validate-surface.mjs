@@ -137,6 +137,7 @@ const runtimeSentinelChecks = [
     required: [
       "payment challenge payload version disagrees with x-402-version header",
       "payment challenge payload versions disagree",
+      "validAfter greater than or equal to expiresAt",
       "payloadVersions",
     ],
   },
