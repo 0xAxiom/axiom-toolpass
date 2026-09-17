@@ -2,6 +2,8 @@
 
 Before doing anything: re-read `DECISION-TREE.md`. If this tool belongs in `axiom-agentic-tools` or `axiom-public` or `normies-tools`, stop and put it there instead.
 
+Current production posture: **do not start by adding a new endpoint.** First reconcile the request against the live/source catalog: `tools/*/*/route.mjs`, `https://www.clawbots.org/api/manifest`, `toolsBySlug.<slug>.call`, and representative `/.well-known/ai-tool/<slug>.json` manifests. If an existing tool already answers the need, fix first-use metadata, examples, payment envelopes, docs, tests, or live verification instead of creating a duplicate slug. Only continue with this guide when the gap is genuinely uncovered by the current 41-tool Tool Pass catalog.
+
 ## Steps
 
 ### 1. Pick a lane
