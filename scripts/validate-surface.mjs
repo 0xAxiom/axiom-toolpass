@@ -186,6 +186,11 @@ const docDriftChecks = [
       "ERC-8004 agent #54569",
       "ERC-8004 Agent: #54569 on Base",
     ],
+    required: [
+      "## Current production posture",
+      "not to add another endpoint",
+      "stale backlog prompts",
+    ],
   },
   {
     file: "docs/ARCHITECTURE.md",
@@ -203,6 +208,11 @@ const docDriftChecks = [
       "Status 200 + valid JSON matching `outputsZod` = shipped",
       "free and free-tier tools return `200`; priced tools return a `402` x402 envelope",
     ],
+    required: [
+      "do not start by adding a new endpoint",
+      "toolsBySlug.<slug>.call",
+      "duplicate slug",
+    ],
   },
   {
     file: "docs/DECISION-TREE.md",
@@ -216,6 +226,8 @@ const docDriftChecks = [
       "Agent-flavored (free read)",
     ],
     required: [
+      "reconcile the live/source catalog",
+      "do not add a duplicate endpoint",
       "Surface B first-use contract",
       "toolsBySlug.<slug>.call",
       "payment-required",
