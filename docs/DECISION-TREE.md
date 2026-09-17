@@ -2,6 +2,8 @@
 
 One-screen flowchart. Pin it. Re-read it every time before creating a file.
 
+Before the flowchart, reconcile the live/source catalog. If `https://www.clawbots.org/api/manifest`, `toolsBySlug.<slug>.call`, an existing `tools/*/*/route.mjs`, or a live well-known manifest already covers the need, do not add a duplicate endpoint. Improve the existing first-use path, payment challenge, Tool Pass SIWE guidance, receipt check, or docs instead.
+
 ```
 NEW TOOL
    │

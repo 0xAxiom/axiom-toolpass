@@ -23,6 +23,16 @@ These two surfaces never overlap. A slug exists on exactly one of them.
 
 See `docs/DECISION-TREE.md` for the one-screen flowchart.
 
+## Current production posture
+
+The live Tool Pass catalog is already broad enough that the default move is not to add another endpoint. Reconcile first:
+
+1. Check `tools/*/*/route.mjs` and `https://www.clawbots.org/api/manifest` for an existing slug or equivalent callable surface.
+2. If the need is already covered, improve the consumer path instead: clearer `toolsBySlug.<slug>.call` metadata, better 402/payment envelope receipts, Tool Pass SIWE guidance, docs, tests, or live smokes.
+3. Only add a new callable tool when the gap is not covered by the existing 41-tool catalog and the new endpoint has a distinct lane, valid data source, bounded schema, access mode, and registration path.
+
+This prevents stale backlog prompts from creating duplicate revenue surfaces after the public artifact already exists.
+
 ## Layout
 
 ```
