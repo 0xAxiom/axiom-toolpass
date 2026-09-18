@@ -195,13 +195,14 @@ function normalizeNetwork(value) {
   if (value == null) return null;
   const s = String(value).toLowerCase();
   if (BASE_NETWORK_ALIASES.has(s)) return "eip155:8453";
+  if (/^\d+$/.test(s)) return `eip155:${s}`;
   return s;
 }
 
 function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo, expectedResourceHost }) {
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
   const usdc = atomicUsdcToDecimal(amountRaw);
-  const network = normalizeNetwork(req.network ?? req.chain ?? null);
+  const network = normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null);
   const asset = req.asset ?? req.token ?? null;
   const assetNorm = asset ? String(asset).toLowerCase() : null;
   const payTo = req.payTo ?? req.recipient ?? null;

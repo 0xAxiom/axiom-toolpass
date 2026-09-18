@@ -507,6 +507,11 @@ if (fs.existsSync(costGuardLibPath)) {
   if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !resourceHostDrift")) {
     violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple payTo recipients from allow to review");
   }
+  for (const guard of ["req.chainId", "req.chain_id", "eip155:${s}"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/base/x402-cost-guard/lib.mjs: payment requirements must normalize chainId/chain_id network hints via ${JSON.stringify(guard)}`);
+    }
+  }
   for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing no-signer evidence missing ${JSON.stringify(guard)}`);
