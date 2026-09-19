@@ -15,6 +15,7 @@ const DEFAULT_TIMEOUT_MS = 8_000;
 const MAX_BODY_BYTES = 262_144;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
+const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 
 function failSafeUrl(message, code) {
   const e = new Error(message);
@@ -138,6 +139,14 @@ function stringList(value) {
   return [];
 }
 
+function normalizeNetwork(value) {
+  if (value == null || value === "") return null;
+  const s = String(value).trim().toLowerCase();
+  if (BASE_NETWORK_ALIASES.has(s)) return "eip155:8453";
+  if (/^\d+$/.test(s)) return `eip155:${s}`;
+  return s;
+}
+
 function findResponseIntegrityMetadata(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidates = [
@@ -241,7 +250,7 @@ function canonicalPaymentRequirements(value) {
   if (!requirements) return null;
   return JSON.stringify(requirements.map(req => ({
     scheme: req?.scheme ?? req?.type ?? null,
-    network: req?.network ?? req?.chain ?? null,
+    network: normalizeNetwork(req?.network ?? req?.chain ?? req?.chainId ?? req?.chain_id ?? null),
     asset: req?.asset ?? req?.token ?? null,
     payTo: req?.payTo ?? req?.recipient ?? null,
     amount: req?.maxAmountRequired ?? req?.amount ?? req?.price ?? req?.maxAmount ?? null,
@@ -326,7 +335,7 @@ function normalizeRequirement(req) {
   const nowMs = Date.now();
   return {
     scheme: req.scheme ?? req.type ?? null,
-    network: req.network ?? req.chain ?? null,
+    network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
     asset: req.asset ?? req.token ?? null,
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
@@ -428,7 +437,7 @@ function canonicalJson(value) {
 function signingBoundRequirementFields(req) {
   return {
     scheme: req.scheme ?? null,
-    network: req.network ?? null,
+    network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
     asset: req.asset == null ? null : String(req.asset).toLowerCase(),
     payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
     maxAmountRequired: req.maxAmountRequired ?? null,
