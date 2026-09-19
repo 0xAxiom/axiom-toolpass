@@ -503,6 +503,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (normalized.some(r => !r.payTo)) warnings.push("one or more payment requirements omit payTo recipient");
   if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
   if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
+  if (requirementResourceHosts.length > 1) warnings.push("multiple payment requirement resource hosts present; caller must bind one explicit endpoint host before signing");
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
   if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
