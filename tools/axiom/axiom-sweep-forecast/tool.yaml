@@ -1,9 +1,17 @@
 slug: axiom-sweep-forecast
-name: "axiom-sweep-forecast"
+name: NFT Sweep Forecast
 lane: axiom
-pricing:
-  mode: paid
-gating:
-  x402: true
-  tool_pass: true
-support: https://x.com/AxiomBot
+deployable: true
+price_usdc: "0.02"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 120
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://docs.opensea.io/reference/get_collection_stats"
+  - "https://docs.opensea.io/reference/get_collection"
+  - "https://docs.opensea.io/reference/list_listings_by_collection"
+  - "https://docs.opensea.io/reference/list_events_by_collection"
+trust_signals:
+  evidence_required: true
+  support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"

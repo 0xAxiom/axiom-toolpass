@@ -6,7 +6,7 @@
  *
  * Paid x402: $0.02 USDC per call (AXIOM Tool Pass holders bypass via SIWE).
  * Given an OpenSea collection slug, returns floor, sweep ladder, listings
- * depth, velocity, 24h forward projection, and listing-ladder grade.
+ * depth, velocity, bounded 24h floor-pressure estimate, and listing-depth grade.
  */
 
 import { z } from "zod";
@@ -178,16 +178,16 @@ function projectFloor(floor, saleCount24h, listingCount24h, activeListings) {
     movePct:      cap,
     capped:       cap !== raw,
     burnSignal:   raw,
-    interpretation: cap > 0.02 ? "uptrend" : cap < -0.02 ? "downtrend" : "flat",
+    interpretation: cap > 0.02 ? "demand-positive" : cap < -0.02 ? "supply-heavy" : "balanced",
   };
 }
 
 function gradeDepth(ladderBands) {
   // Sum the first two bands (0-10% above floor).
   const near = ladderBands.slice(0, 2).reduce((a, b) => a + b.count, 0);
-  if (near < 10) return { grade: "thin",   nearFloorCount: near, note: "Sweeping moves floor sharply." };
-  if (near < 40) return { grade: "normal", nearFloorCount: near, note: "Floor has typical buffer." };
-  return            { grade: "thick",  nearFloorCount: near, note: "Lots of listings near floor — selling pressure." };
+  if (near < 10) return { grade: "thin",   nearFloorCount: near, note: "Near-floor inventory is sparse; small purchases can materially change displayed floor." };
+  if (near < 40) return { grade: "normal", nearFloorCount: near, note: "Near-floor inventory has a typical buffer." };
+  return            { grade: "thick",  nearFloorCount: near, note: "Near-floor inventory is dense; supply pressure is elevated." };
 }
 
 export async function getSweepForecast({ collection } = {}) {
