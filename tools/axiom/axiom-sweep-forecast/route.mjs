@@ -287,7 +287,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "NFT Sweep Forecast",
   description:
-    "NFT collection liquidity evidence endpoint. Given an OpenSea collection slug, returns current floor, floor-up cost ladder for 1/5/10/25 items, listings depth by 5% price bands, 24h velocity, and a bounded floor-pressure estimate for caller review. It reports evidence only; execution and trading decisions remain outside the Tool Pass response. $0.02 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
+    "NFT sweep cost calculator + floor projection. Given an OpenSea collection slug, returns current floor, sweep ladder (cost to buy 1/5/10/25), listings depth by 5% price bands, 24h velocity, and a forward floor projection based on supply/demand dynamics. Helps agents decide when and how aggressively to sweep. $0.02 USDC per call; AXIOM Tool Pass holders bypass via SIWE.",
   category: "axiom",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["nft", "opensea", "sweep", "floor", "forecast", "listings"],
