@@ -363,6 +363,40 @@ function hostnameFromResource(value) {
   }
 }
 
+function redirectEvidence(location, probedUrl) {
+  if (!location) return null;
+  const raw = String(location);
+  let target;
+  try {
+    target = new URL(raw, probedUrl);
+  } catch {
+    return {
+      location: raw,
+      valid: false,
+      safeToFollow: false,
+      warning: "redirect location could not be parsed",
+    };
+  }
+
+  const hostname = target.hostname.toLowerCase();
+  const protocol = target.protocol.toLowerCase();
+  const sameHost = hostname === probedUrl.hostname.toLowerCase();
+  const unsafeHost = !hostname || PRIVATE_HOST_RE.test(hostname) || IP_LITERAL_RE.test(hostname);
+  const safeToFollow = protocol === "https:" && !unsafeHost;
+  return {
+    location: raw,
+    url: target.toString(),
+    protocol,
+    hostname,
+    sameHost,
+    valid: true,
+    safeToFollow,
+    warning: safeToFollow
+      ? (sameHost ? null : "redirect target host differs from probed endpoint host")
+      : "redirect target is not a public HTTPS DNS hostname",
+  };
+}
+
 function inferToolPass(json, headers) {
   const text = JSON.stringify(json || {}).toLowerCase();
   const auth = pickHeader(headers, "www-authenticate") || "";
@@ -487,6 +521,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   }
 
   const json = parseJsonSafe(text);
+  const redirect = redirectEvidence(pickHeader(res.headers, "location"), url);
   const { requirements, responseIntegrity } = extractPaymentEnvelope(res.status, res.headers, json);
   const challengeConsistency = paymentChallengeConsistency(res.headers, json);
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
@@ -514,6 +549,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (res.status === 402 && !challengeConsistency.versionHeaderPresent) warnings.push("402 response omits x-402-version header");
   if (bodyTruncated) warnings.push("response body exceeded safe preflight read cap and was truncated");
   if (resourceHostMismatches.length > 0) warnings.push("one or more payment requirement resource hosts differ from the probed endpoint host");
+  if (redirect?.warning) warnings.push(redirect.warning);
   warnings.push(...challengeConsistency.mismatches);
 
   return {
@@ -550,6 +586,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       bodyTruncated,
       maxBodyBytes: MAX_BODY_BYTES,
       bodyJson: Boolean(json),
+      redirect: redirect ?? { present: false },
       challengeConsistency,
       probedResourceHost: url.hostname.toLowerCase(),
       requirementResourceHosts,
