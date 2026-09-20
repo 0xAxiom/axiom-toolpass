@@ -1,5 +1,5 @@
 slug: portfolio-rebalance-advisor
-name: "Portfolio Evidence Review"
+name: "Portfolio Rebalance Advisor"
 lane: base
 pricing:
   mode: paid
@@ -9,6 +9,4 @@ gating:
 cache_ttl_ms: 300
 tool_id: 24
 data_sources: [blockscout]
-trust_signals:
-  advice_boundary: "neutral exposure evidence only; no buy/sell/hold/entry/exit/position-sizing instructions"
 support: https://x.com/AxiomBot

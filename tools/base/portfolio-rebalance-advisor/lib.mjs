@@ -119,7 +119,6 @@ export function analyzePortfolio(ethBalance, tokenBalances) {
       holdings: [],
       suggestions: ["wallet has no holdings on Base to review"],
       flags: ["empty wallet"],
-      notAdvice: "does not provide buy, sell, hold, entry, exit, or position-sizing instructions",
       metrics: {
         totalPositions: 0,
         stablecoinPositions: 0,
@@ -168,7 +167,6 @@ export function analyzePortfolio(ethBalance, tokenBalances) {
     holdings,
     suggestions,
     flags,
-    notAdvice: "does not provide buy, sell, hold, entry, exit, or position-sizing instructions",
     metrics: {
       totalPositions,
       stablecoinPositions: stableCount,
