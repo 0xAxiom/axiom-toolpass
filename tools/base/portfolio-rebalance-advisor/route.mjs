@@ -23,9 +23,9 @@ const inputsZod = z.object({
 export const tool = {
   slug: "portfolio-rebalance-advisor",
   version: "1.0.0",
-  displayName: "Portfolio Rebalance Advisor",
+  displayName: "Portfolio Exposure Review",
   description:
-    "Portfolio analysis and rebalancing suggestions for any wallet on Base. Reads all token holdings, evaluates concentration risk, identifies missing stablecoin/core positions, and suggests rebalancing moves. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
+    "Portfolio exposure review for any wallet on Base. Reads token holdings, labels concentration and gas-readiness signals, and returns neutral review notes for caller-side analysis. It does not provide buy, sell, hold, entry, exit, or position-sizing instructions. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
   category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["portfolio", "rebalance", "defi", "base", "risk-management"],
@@ -64,8 +64,13 @@ export const tool = {
           required: ["symbol", "address", "balance", "type"],
         },
       },
-      suggestions: { type: "array", items: { type: "string" } },
+      suggestions: {
+        type: "array",
+        items: { type: "string" },
+        description: "Neutral portfolio review notes retained under the legacy field name; not trading instructions.",
+      },
       flags:       { type: "array", items: { type: "string" } },
+      notAdvice:   { type: "string" },
       metrics: {
         type: "object",
         properties: {
@@ -77,7 +82,7 @@ export const tool = {
         required: ["totalPositions", "stablecoinPositions", "corePositions", "altcoinPositions"],
       },
     },
-    required: ["address", "chain", "fetchedAt", "holdings", "suggestions", "flags", "metrics"],
+    required: ["address", "chain", "fetchedAt", "holdings", "suggestions", "flags", "notAdvice", "metrics"],
   },
 
   pricing: {
