@@ -117,7 +117,7 @@ export function analyzePortfolio(ethBalance, tokenBalances) {
   if (holdings.length === 0) {
     return {
       holdings: [],
-      suggestions: ["wallet has no holdings on Base"],
+      suggestions: ["wallet has no holdings on Base to review"],
       flags: ["empty wallet"],
       metrics: {
         totalPositions: 0,
@@ -134,32 +134,33 @@ export function analyzePortfolio(ethBalance, tokenBalances) {
   const altCount = holdings.filter(h => h.type === "altcoin").length;
   const coreCount = holdings.filter(h => h.type === "core").length;
 
-  // Diversification score
+  // Exposure review. Keep this neutral: field name is legacy, but values are
+  // evidence notes for the caller's own analysis, not trade instructions.
   if (totalPositions === 1) {
     flags.push("100% concentrated in single asset");
-    suggestions.push("diversify: single-asset portfolios have maximum drawdown risk");
+    suggestions.push("single-asset exposure: maximum drawdown risk is concentrated in one token");
   } else if (altCount > 0 && stableCount === 0) {
     flags.push("no stablecoin position");
-    suggestions.push("consider holding 10-20% in USDC as a risk buffer");
+    suggestions.push("no stablecoin exposure detected; caller can compare this wallet against its own risk policy");
   }
 
   if (altCount > 10) {
     flags.push(`${altCount} altcoin positions (over-diversified)`);
-    suggestions.push("consolidate: too many small positions create gas drag and tracking overhead");
+    suggestions.push("many small altcoin positions can increase gas drag and tracking overhead");
   }
 
   if (ethValue < 0.001 && holdings.length > 1) {
     flags.push("very low ETH for gas");
-    suggestions.push("top up ETH: current balance may not cover transaction gas");
+    suggestions.push("gas readiness risk: current ETH balance may not cover future transaction fees");
   }
 
   // Position sizing
   if (altCount > 0 && stableCount > 0) {
-    suggestions.push("portfolio has both risk and stable assets — review allocation percentages");
+    suggestions.push("portfolio includes both volatile and stablecoin assets; allocation percentages are available for external review");
   }
 
   if (coreCount === 0 && altCount > 0) {
-    suggestions.push("no core position (ETH/WETH) — consider a base-layer allocation");
+    suggestions.push("no ETH/WETH core exposure detected among token positions");
   }
 
   return {
