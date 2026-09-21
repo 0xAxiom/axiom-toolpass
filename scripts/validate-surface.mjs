@@ -513,7 +513,7 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: payment requirements must normalize chainId/chain_id network hints via ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes"]) {
+  for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes", "responseIntegrityIncomplete", "response-integrity metadata must be complete before signing"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing no-signer evidence missing ${JSON.stringify(guard)}`);
     }
