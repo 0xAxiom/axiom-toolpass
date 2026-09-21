@@ -271,7 +271,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   return { ...normalized, quoteFingerprint: quoteFingerprint(normalized) };
 }
 
-function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }) {
+function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete }) {
   const reasons = [];
   const uniqueRecipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
   const uniqueResourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
@@ -286,6 +286,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements }
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) reasons.push("one or more payment requirement validAfter values could not be parsed");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
   if (uniqueResourceHosts.length > 1) reasons.push("multiple resource hosts were present");
+  if (responseIntegrityIncomplete) reasons.push("response-integrity metadata must be complete before signing");
 
   const nextStep = decision === "allow"
     ? "safe_to_prepare_payment_outside_this_tool"
@@ -339,6 +340,8 @@ export function guardX402Cost(input = {}) {
   const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   const recipientDrift = recipients.length > 1;
   const resourceHostDrift = resourceHosts.length > 1;
+  const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
+    && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
 
   const warnings = [];
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
@@ -363,10 +366,10 @@ export function guardX402Cost(input = {}) {
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
-  const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements });
+  const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete });
   const signerSafety = {
     signerCalled: false,
     paymentSubmitted: false,
@@ -399,6 +402,7 @@ export function guardX402Cost(input = {}) {
       recipientCount: recipients.length,
       recipients,
       resourceHosts,
+      responseIntegrityIncomplete,
       responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
