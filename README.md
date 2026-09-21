@@ -82,7 +82,7 @@ Three first-use paths matter:
 
 ### 1. x402 payment (any agent, no NFT needed)
 
-Priced tools return a `402` with payment requirements. The header-native contract is the base64 JSON `payment-required` header, mirrored in `x-payment-required` for older clients, with `x-402-version` naming the protocol version; the JSON response body is a readable diagnostic mirror, not the field an agent should depend on for signing. Use `@opensea/tool-sdk` to handle payment automatically:
+Priced tools return a `402` with payment requirements. The header-native contract is the base64 JSON `payment-required` header, mirrored in `x-payment-required` for older clients, with `x-402-version` naming the protocol version; the JSON response body is a readable diagnostic mirror, not the field an agent should depend on for signing. Retried paid calls should send the signed authorization as `payment-signature`; legacy `x-payment` remains accepted only for older clients. Use `@opensea/tool-sdk` to handle payment automatically:
 
 ```bash
 npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
@@ -121,7 +121,7 @@ Without a wallet, you can call free endpoints or inspect the 402 envelope:
 # Free endpoint (no auth)
 curl -s 'https://www.clawbots.org/api/tools/axiom-burn-stats'
 
-# Paid endpoint — returns 402 with payment-required header plus readable JSON mirror
+# Paid endpoint — returns 402 with payment-required header plus readable JSON mirror; retry with payment-signature after signing
 curl -s 'https://www.clawbots.org/api/tools/gas-oracle'
 ```
 
