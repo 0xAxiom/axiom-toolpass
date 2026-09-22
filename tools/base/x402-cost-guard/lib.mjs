@@ -227,7 +227,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const validAfterValid = validAfter == null || validAfterMs != null;
   const notYetValid = validAfterMs == null ? null : validAfterMs > nowMs;
   const recipientCompatible = !expectedPayToNorm || String(payTo || "").toLowerCase() === expectedPayToNorm;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && resourceBound && recipientCompatible && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true;
+  const invalidTimingWindow = expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && resourceBound && recipientCompatible && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -244,6 +245,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
   if (!validAfterValid) warnings.push("unparseable validAfter");
   if (notYetValid === true) warnings.push("quote is not valid yet");
+  if (invalidTimingWindow === true) warnings.push("validAfter greater than or equal to expiresAt");
 
   const normalized = {
     index,
@@ -262,6 +264,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     validAfterMs,
     expired,
     notYetValid,
+    invalidTimingWindow,
     expiresInSeconds: expiresAtMs == null ? null : Math.floor((expiresAtMs - nowMs) / 1000),
     validInSeconds: validAfterMs == null ? null : Math.ceil((validAfterMs - nowMs) / 1000),
     compatible,
@@ -284,6 +287,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
   if (requirements.some(r => r.notYetValid === true)) reasons.push("one or more payment requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) reasons.push("one or more payment requirement validAfter values could not be parsed");
+  if (requirements.some(r => r.invalidTimingWindow === true)) reasons.push("one or more payment requirements have validAfter greater than or equal to expiresAt");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
   if (uniqueResourceHosts.length > 1) reasons.push("multiple resource hosts were present");
   if (responseIntegrityIncomplete) reasons.push("response-integrity metadata must be complete before signing");
@@ -356,6 +360,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
+  if (requirements.some(r => r.invalidTimingWindow === true)) warnings.push("one or more requirements have validAfter greater than or equal to expiresAt");
   if (recipientDrift) warnings.push("multiple payTo recipients were present");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
