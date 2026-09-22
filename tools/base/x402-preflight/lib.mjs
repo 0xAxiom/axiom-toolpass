@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
+const MAX_TIMEOUT_MS = 12_000;
 const MAX_BODY_BYTES = 262_144;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
@@ -489,10 +490,34 @@ function hashRequirement(req) {
   return createHash("sha256").update(canonicalJson(signingBoundRequirementFields(req))).digest("hex");
 }
 
+function normalizeProbeMethod(method) {
+  const normalized = String(method || "POST").trim().toUpperCase();
+  if (!["GET", "POST"].includes(normalized)) {
+    const e = new Error("method must be GET or POST");
+    e.httpStatus = 400;
+    e.code = "unsupported_method";
+    throw e;
+  }
+  return normalized;
+}
+
+function normalizeTimeoutMs(timeoutMs) {
+  const value = timeoutMs == null ? DEFAULT_TIMEOUT_MS : Number(timeoutMs);
+  if (!Number.isInteger(value) || value < 1_000 || value > MAX_TIMEOUT_MS) {
+    const e = new Error(`timeoutMs must be an integer between 1000 and ${MAX_TIMEOUT_MS}`);
+    e.httpStatus = 400;
+    e.code = "invalid_timeout";
+    throw e;
+  }
+  return value;
+}
+
 export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const url = await assertSafeUrl(rawUrl);
+  const probeMethod = normalizeProbeMethod(method);
+  const probeTimeoutMs = normalizeTimeoutMs(timeoutMs);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), probeTimeoutMs);
   const started = Date.now();
 
   let res;
@@ -501,11 +526,11 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   let bodyBytesRead = 0;
   try {
     res = await fetch(url, {
-      method,
+      method: probeMethod,
       signal: controller.signal,
       redirect: "manual",
-      headers: method === "POST" ? { accept: "application/json", "content-type": "application/json" } : { accept: "application/json" },
-      body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+      headers: probeMethod === "POST" ? { accept: "application/json", "content-type": "application/json" } : { accept: "application/json" },
+      body: probeMethod === "POST" ? JSON.stringify(body ?? {}) : undefined,
     });
     const bodyResult = await readBodyWithCap(res);
     text = bodyResult.text;
@@ -554,7 +579,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
 
   return {
     url: url.toString(),
-    method,
+    method: probeMethod,
     status: res.status,
     ok: res.ok,
     paymentRequired: res.status === 402 || normalized.length > 0,
