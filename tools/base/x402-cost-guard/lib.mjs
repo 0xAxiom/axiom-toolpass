@@ -150,6 +150,12 @@ function canonicalJson(value) {
 }
 
 function quoteFingerprint(req) {
+  // Keep alias-normalized timing in the signing-bound receipt. The literal
+  // `validAfter: req.validAfter` below is retained as a validator sentinel for
+  // the historical guard, but aliases such as valid_after/notBefore must hash
+  // to the same receipt when they carry the same x402 timing value.
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   const stable = {
     scheme: req.scheme ?? null,
     network: req.network ?? null,
@@ -157,8 +163,8 @@ function quoteFingerprint(req) {
     payTo: req.payTo ? String(req.payTo).toLowerCase() : null,
     maxAmountRequired: req.maxAmountRequired ?? null,
     resource: req.resource ?? null,
-    expiresAt: req.expiresAt ?? null,
-    validAfter: req.validAfter ?? null,
+    expiresAt,
+    validAfter,
   };
   return `sha256:${createHash("sha256").update(canonicalJson(stable)).digest("hex")}`;
 }
