@@ -10,14 +10,24 @@ import { listAgentDirectory } from "./lib.mjs";
 
 const ENDPOINT = "https://www.clawbots.org/api/tools/agent-directory";
 
+function normalizeOriginInput(value) {
+  if (value == null || value === "") return undefined;
+  const raw = String(value).trim();
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return raw.replace(/\/$/, "");
+  }
+}
+
 const inputsZod = z.object({
   owner: z.preprocess(
     (v) => (v == null || v === "" ? undefined : String(v).trim().toLowerCase()),
     z.string().regex(/^0x[a-f0-9]{40}$/, "owner must be a Base address").optional(),
   ),
   origin: z.preprocess(
-    (v) => (v == null || v === "" ? undefined : String(v).trim().replace(/\/$/, "")),
-    z.string().url("origin must be a URL origin, e.g. https://www.clawbots.org").optional(),
+    normalizeOriginInput,
+    z.string().url("origin must be a URL origin or URL on the target origin, e.g. https://www.clawbots.org").optional(),
   ),
   limit: z.preprocess(
     (v) => (v == null || v === "" ? 25 : typeof v === "string" ? Number(v) : v),
@@ -92,7 +102,7 @@ export const tool = {
     type: "object",
     properties: {
       owner: { type: "string", description: "Optional creator wallet filter (0x...)." },
-      origin: { type: "string", description: "Optional manifest origin filter, e.g. https://www.clawbots.org." },
+      origin: { type: "string", description: "Optional origin filter. Accepts either an origin or any URL on that origin, e.g. https://www.clawbots.org or https://www.clawbots.org/api/tools/gas-oracle." },
       limit: { type: "integer", description: "Page size, 1-50. Default 25.", default: 25 },
       offset: { type: "integer", description: "Zero-based row offset. Default 0.", default: 0 },
       includeManifest: { type: "boolean", description: "Fetch and attach live manifest summaries for returned rows only. Default false.", default: false },
