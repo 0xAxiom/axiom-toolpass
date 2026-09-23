@@ -24,6 +24,11 @@ const TOOL_PASS_COLLECTION = "0xfc9ce3990f85fa1a3a0ee51a710642396a6cad82";
 const CLAWBOTS_ORIGIN = "https://www.clawbots.org";
 const CLAWBOTS_WELL_KNOWN_PREFIX = `${CLAWBOTS_ORIGIN}/.well-known/ai-tool/`;
 const MAX_MANIFEST_BYTES = 1_048_576;
+const MAX_PRICING_ENTRIES = 32;
+const MAX_ACCESS_REQUIREMENTS = 256;
+const MAX_SCHEMA_DEPTH = 12;
+const MAX_SCHEMA_NODES = 500;
+const MAX_REGEX_PATTERN_LENGTH = 256;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 const REGISTRY_ABI = parseAbi([
@@ -320,6 +325,88 @@ function canonicalHexProblems({ manifestHash, onChain }) {
   return problems;
 }
 
+function looksLikeUnsafeRegexPattern(pattern) {
+  if (typeof pattern !== "string") return false;
+  if (pattern.length > MAX_REGEX_PATTERN_LENGTH) return true;
+  // Fail closed on nested quantified groups, backreferences, and broad dot-star
+  // repeats. This is a conservative parser guard before any downstream schema
+  // validator or client turns manifest-provided patterns into RegExp objects.
+  return /\([^)]*(?:[+*]|\{\d+,?\d*\})[^)]*\)(?:[+*]|\{\d+,?\d*\})/.test(pattern)
+    || /\\[1-9]/.test(pattern)
+    || /\.\*(?:[+*]|\{\d+,?\d*\})/.test(pattern);
+}
+
+function schemaCeilingProblems(schema, label) {
+  const problems = [];
+  const seen = new Set();
+  let nodes = 0;
+
+  function visit(value, depth, trail) {
+    if (!value || typeof value !== "object") return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    nodes += 1;
+    if (nodes > MAX_SCHEMA_NODES) {
+      problems.push(`${label} schema exceeds ${MAX_SCHEMA_NODES} node parser ceiling`);
+      return;
+    }
+    if (depth > MAX_SCHEMA_DEPTH) {
+      problems.push(`${label} schema exceeds depth ${MAX_SCHEMA_DEPTH} parser ceiling at ${trail}`);
+      return;
+    }
+
+    if (typeof value.$ref === "string" && !value.$ref.startsWith("#/")) {
+      problems.push(`${label} schema contains remote $ref; remote $ref disabled for receipt checks`);
+    }
+    if (looksLikeUnsafeRegexPattern(value.pattern)) {
+      problems.push(`${label} schema contains unsafe-regex pattern at ${trail}.pattern`);
+    }
+
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "$ref" || key === "pattern") continue;
+      if (child && typeof child === "object") visit(child, depth + 1, `${trail}.${key}`);
+    }
+  }
+
+  visit(schema, 1, label);
+  return [...new Set(problems)];
+}
+
+function countAccessRequirements(access) {
+  if (!access || typeof access !== "object") return 0;
+  const direct = Array.isArray(access.requirements) ? access.requirements.length : 0;
+  const nested = Object.values(access).reduce((count, value) => {
+    if (Array.isArray(value) && value !== access.requirements) return count + value.length;
+    if (value && typeof value === "object") return count + countAccessRequirements(value);
+    return count;
+  }, 0);
+  return direct + nested;
+}
+
+export function manifestParserCeilingProblems(manifest) {
+  const problems = [];
+  if (!manifest || typeof manifest !== "object") return ["manifest is not a JSON object"];
+
+  if (Array.isArray(manifest.pricing) && manifest.pricing.length > MAX_PRICING_ENTRIES) {
+    problems.push(`pricing.length exceeds ${MAX_PRICING_ENTRIES} parser ceiling`);
+  }
+  const accessRequirementCount = countAccessRequirements(manifest.access);
+  if (accessRequirementCount > MAX_ACCESS_REQUIREMENTS) {
+    problems.push(`access.requirements.length exceeds ${MAX_ACCESS_REQUIREMENTS} parser ceiling`);
+  }
+
+  for (const [label, schema] of [
+    ["inputs", manifest.inputs || manifest.inputSchema],
+    ["outputs", manifest.outputs || manifest.outputSchema],
+  ]) {
+    if (schema && typeof schema === "object") {
+      problems.push(...schemaCeilingProblems(schema, label));
+    }
+  }
+
+  return [...new Set(problems)];
+}
+
 export function endpointReceiptProblems({ endpoint, slug, manifestUrl = null }) {
   const problems = [];
   if (!endpoint) {
@@ -471,6 +558,7 @@ export async function checkToolReceipt(input = {}) {
   const slug = input.slug || inferSlugFromManifestUrl(manifestUrl);
   const manifestFetch = await fetchManifest(manifestUrl, timeoutMs);
   const manifest = manifestFetch.json;
+  const parserCeilingProblems = manifestParserCeilingProblems(manifest);
   const validation = normalizeValidation(validateManifest(manifest));
   const manifestHash = validation.ok ? computeManifestHash(validation.data) : null;
   const endpoint = manifest.endpoint || manifest.url || null;
@@ -502,6 +590,7 @@ export async function checkToolReceipt(input = {}) {
   const endpointLive = endpointProbe.attempted && endpointProbe.status != null && endpointProbe.status < 500;
 
   const problems = [];
+  problems.push(...parserCeilingProblems);
   if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
   problems.push(...canonicalHexProblems({ manifestHash, onChain }));
   problems.push(...endpointReceiptProblems({ endpoint, slug, manifestUrl }));
