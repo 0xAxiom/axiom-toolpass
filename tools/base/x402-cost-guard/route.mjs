@@ -26,7 +26,7 @@ const requirementZod = z.object({
 const inputsZod = z.object({
   accepts: z.array(requirementZod).min(1).max(20).optional(),
   envelope: z.union([z.object({}).passthrough(), z.string()]).optional(),
-  maxUsdc: z.number().min(0).max(1000).default(0.05),
+  maxUsdc: z.number().min(0).max(1000),
   preferredNetwork: z.string().default("eip155:8453"),
   preferredAsset: z.string().default("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
   allowMissingPayTo: z.boolean().default(false),
@@ -59,8 +59,7 @@ export const tool = {
         type: "number",
         minimum: 0,
         maximum: 1000,
-        default: 0.05,
-        description: "Maximum acceptable spend in decimal USDC.",
+        description: "Required maximum acceptable spend in decimal USDC. The guard will not return allow without an explicit caller-provided ceiling.",
       },
       preferredNetwork: {
         type: "string",
@@ -78,7 +77,7 @@ export const tool = {
         description: "If false, requirements missing a payTo/recipient are not eligible.",
       },
     },
-    required: ["accepts"],
+    required: ["accepts", "maxUsdc"],
     additionalProperties: false,
   },
   inputsZod,

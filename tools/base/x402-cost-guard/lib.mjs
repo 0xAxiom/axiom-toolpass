@@ -324,6 +324,9 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
 
 export function guardX402Cost(input = {}) {
   const { accepts, source, responseIntegrity } = extractAccepts(input);
+  const hasExplicitMaxUsdc = Object.prototype.hasOwnProperty.call(input, "maxUsdc")
+    && typeof input.maxUsdc === "number"
+    && Number.isFinite(input.maxUsdc);
   const {
     maxUsdc = 0.05,
     preferredNetwork = "eip155:8453",
@@ -349,6 +352,7 @@ export function guardX402Cost(input = {}) {
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
 
   const warnings = [];
+  if (!hasExplicitMaxUsdc) warnings.push("explicit maxUsdc spend ceiling is required before any allow decision");
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
   if (requirements.some(r => r.warnings.includes("unsupported x402 scheme"))) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
@@ -371,7 +375,7 @@ export function guardX402Cost(input = {}) {
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete && hasExplicitMaxUsdc) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete });
@@ -400,6 +404,7 @@ export function guardX402Cost(input = {}) {
       preferredNetwork: normalizeNetwork(preferredNetwork),
       preferredAsset: String(preferredAsset || BASE_USDC),
       allowMissingPayTo,
+      hasExplicitMaxUsdc,
       signerSafety,
       inputSource: source,
       inputCount: accepts.length,
