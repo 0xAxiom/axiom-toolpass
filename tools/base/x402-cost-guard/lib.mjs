@@ -158,7 +158,7 @@ function quoteFingerprint(req) {
   const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   const stable = {
     scheme: req.scheme ?? null,
-    network: req.network ?? null,
+    network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
     asset: req.asset ? String(req.asset).toLowerCase() : null,
     payTo: req.payTo ? String(req.payTo).toLowerCase() : null,
     maxAmountRequired: req.maxAmountRequired ?? null,
@@ -190,7 +190,7 @@ function parseNotBeforeMs(value) {
 
 function normalizeNetwork(value) {
   if (value == null) return null;
-  const s = String(value).toLowerCase();
+  const s = String(value).trim().toLowerCase();
   if (BASE_NETWORK_ALIASES.has(s)) return "eip155:8453";
   if (/^0x[0-9a-f]+$/.test(s)) return `eip155:${Number.parseInt(s, 16)}`;
   if (/^\d+$/.test(s)) return `eip155:${s}`;
