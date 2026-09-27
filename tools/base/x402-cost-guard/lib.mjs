@@ -18,9 +18,19 @@ function parseMaybeJson(value) {
   const trimmed = value.trim();
   if (!trimmed) return null;
   try { return JSON.parse(trimmed); } catch {}
-  try {
-    return JSON.parse(Buffer.from(trimmed, "base64").toString("utf8"));
-  } catch {}
+
+  const encodedCandidates = [trimmed];
+  const dataUrlMatch = trimmed.match(/^data:[^,]*;base64,(.+)$/i);
+  if (dataUrlMatch) encodedCandidates.unshift(dataUrlMatch[1]);
+
+  for (const candidate of encodedCandidates) {
+    try {
+      return JSON.parse(Buffer.from(candidate, "base64").toString("utf8"));
+    } catch {}
+    try {
+      return JSON.parse(Buffer.from(candidate, "base64url").toString("utf8"));
+    } catch {}
+  }
   return trimmed;
 }
 
