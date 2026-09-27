@@ -328,6 +328,9 @@ if (fs.existsSync(readmePath)) {
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
     violations.push("README.md: x402 first-use docs must name header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
   }
+  if (!readme.includes("curl -i 'https://www.clawbots.org/api/tools/gas-oracle'") || readme.includes("curl -s 'https://www.clawbots.org/api/tools/gas-oracle'")) {
+    violations.push("README.md: paid direct-HTTP gas-oracle example must use curl -i so first-use callers can see payment-required / x-payment-required / x-402-version headers before signing");
+  }
   const readmeAdviceBoundarySentinels = [
     "must not tell callers to buy, sell, hold, front-run, enter, exit",
     "inspect, compare, retrieve, verify, or route for review",
