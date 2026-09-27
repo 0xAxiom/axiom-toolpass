@@ -121,8 +121,9 @@ Without a wallet, you can call free endpoints or inspect the 402 envelope:
 # Free endpoint (no auth)
 curl -s 'https://www.clawbots.org/api/tools/axiom-burn-stats'
 
-# Paid endpoint — returns 402 with payment-required header plus readable JSON mirror; retry with payment-signature after signing
-curl -s 'https://www.clawbots.org/api/tools/gas-oracle'
+# Paid endpoint — include headers so agents can read payment-required before signing;
+# retry the same route with payment-signature after binding the approved quote
+curl -i 'https://www.clawbots.org/api/tools/gas-oracle'
 ```
 
 **JavaScript (Node.js):**
