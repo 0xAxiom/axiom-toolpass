@@ -183,6 +183,7 @@ const docDriftChecks = [
       "www.clawbots.org/tools/<lane>/<slug>",
       "Every tool is an HTTP POST endpoint",
       "**Total** | **24**",
+      "existing 41-tool catalog",
       "ERC-8004 #54569",
       "ERC-8004 agent #54569",
       "ERC-8004 Agent: #54569 on Base",
@@ -197,9 +198,15 @@ const docDriftChecks = [
     file: "docs/ARCHITECTURE.md",
     forbidden: [
       "Today every `/api/tools/<slug>` is free public access",
+      "currently has 41 enabled Tool Pass tools",
       "NFT gating (planned, not implemented)",
       "x-tool-pass-signature",
       "www.clawbots.org/tools/...",
+    ],
+    required: [
+      "stats.total",
+      "stats.onChain",
+      "instead of a hand-maintained prose number",
     ],
   },
   {
@@ -504,7 +511,7 @@ if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
 const costGuardLibPath = path.join(ROOT, "tools/base/x402-cost-guard/lib.mjs");
 if (fs.existsSync(costGuardLibPath)) {
   const lib = fs.readFileSync(costGuardLibPath, "utf8");
-  for (const guard of ["findResponseIntegrityInRequirements", "responseIntegrityMetadata", "signatureSchemes", "registrationUrl", "signatureInput", "signature-input", "signature", "contentDigest", "content-digest", "tags", "web-bot-auth", "agent-browser-auth", "proof", "missingProofFields", "hasWebBotAuth", "hasAgentBrowserAuth", "validAfter: req.validAfter"]) {
+  for (const guard of ["findResponseIntegrityInRequirements", "responseIntegrityMetadata", "signatureSchemes", "registrationUrl", "signatureInput", "signature-input", "signature", "contentDigest", "content-digest", "tags", "web-bot-auth", "agent-browser-auth", "proof", "missingProofFields", "hasWebBotAuth", "hasAgentBrowserAuth", "validAfter: req.validAfter", "base64url", "data:[^,]*;base64"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
     }
