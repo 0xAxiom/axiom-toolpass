@@ -138,7 +138,7 @@ Submodule wins because: 1 fewer moving part (no npm publish), build doesn't need
 
 ## Access and payment gates (implemented)
 
-Production tool endpoints are no longer all-free public routes. The live catalog currently has 41 enabled Tool Pass tools, all with ERC-8257 on-chain tool IDs. The website wrapper resolves `tool.access` before calling the handler and returns one of the documented first-use paths:
+Production tool endpoints are no longer all-free public routes. The live catalog exposes its enabled count and ERC-8257 coverage through `/api/manifest` (`stats.total` and `stats.onChain`) instead of a hand-maintained prose number. The website wrapper resolves `tool.access` before calling the handler and returns one of the documented first-use paths:
 
 - **Free or free-tier**: unauthenticated calls return `200` when the tool is intentionally free or tiered with public fields.
 - **x402 priced**: unauthenticated paid calls return `402` with a base64 JSON `payment-required` header, legacy `x-payment-required` mirror, `x-402-version`, `accepts[0].network === "eip155:8453"`, decimal USDC amount in discovery metadata, and atomic `maxAmountRequired` in both discovery metadata and the 402 envelope. Paid retries should carry the signed authorization in `payment-signature`; legacy `x-payment` is a compatibility fallback, not the preferred first-use path.
