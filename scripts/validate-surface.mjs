@@ -254,11 +254,16 @@ const docDriftChecks = [
       "whale dumped",
       "sell-side",
       "dumper just hit",
+      "curl -s 'https://www.clawbots.org/api/tools/axiom-whale-alerts'",
     ],
     required: [
       "liquidity-outflow review",
       "not a recommendation or position call",
       "route matched events for review",
+      "curl -i 'https://www.clawbots.org/api/tools/axiom-whale-alerts'",
+      "payment-required",
+      "x-payment-required",
+      "x-402-version",
     ],
   },
 ];
