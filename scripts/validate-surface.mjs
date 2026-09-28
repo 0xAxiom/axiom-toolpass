@@ -142,6 +142,14 @@ const runtimeSentinelChecks = [
       "payloadVersions",
     ],
   },
+  {
+    file: "tools/base/x402-cost-guard/lib.mjs",
+    required: [
+      "payment challenge payload version is not x402 v2",
+      "nonV2PayloadVersionPresent",
+      "payloadVersions",
+    ],
+  },
 ];
 
 for (const check of runtimeSentinelChecks) {
