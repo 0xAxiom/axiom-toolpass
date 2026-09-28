@@ -12,7 +12,8 @@
   "homepage": "https://www.clawbots.org/tools",
   "scripts": {
     "validate": "node scripts/validate-surface.mjs",
-    "list": "node scripts/list-tools.mjs"
+    "list": "node scripts/list-tools.mjs",
+    "verify:live": "node scripts/verify-live-matrix.mjs"
   },
   "engines": {
     "node": ">=20"
