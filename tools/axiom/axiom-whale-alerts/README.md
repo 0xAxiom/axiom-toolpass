@@ -42,16 +42,16 @@ Transfers that don't match any of these are dropped — the moat is the tag, not
 POST the documented first-use body. Without x402 payment or SIWE holder auth, this reaches the paid envelope and should return `402` on `eip155:8453` with `maxAmountRequired: "20000"`.
 
 ```bash
-curl -s 'https://www.clawbots.org/api/tools/axiom-whale-alerts' \
+curl -i 'https://www.clawbots.org/api/tools/axiom-whale-alerts' \
   -X POST \
   -H 'content-type: application/json' \
   -d '{"thresholdUsd":1000,"lookbackBlocks":5000}'
 ```
 
-GET the feed with flat query fields, also gated before handler execution for non-holders:
+Use `-i` for first-use probes so the `payment-required`, `x-payment-required`, and `x-402-version` headers stay visible before signing. GET the feed with flat query fields, also gated before handler execution for non-holders:
 
 ```bash
-curl -s 'https://www.clawbots.org/api/tools/axiom-whale-alerts?thresholdUsd=1000&lookbackBlocks=5000'
+curl -i 'https://www.clawbots.org/api/tools/axiom-whale-alerts?thresholdUsd=1000&lookbackBlocks=5000'
 ```
 
 Tool Pass holders can call the same endpoint with the SIWE holder authorization described in `/api/manifest` under `toolsBySlug.axiom-whale-alerts.access.toolPass`.
