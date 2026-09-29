@@ -12,7 +12,7 @@ import { advisePortfolio } from "./lib.mjs";
 
 const ENDPOINT = "https://www.clawbots.org/api/tools/portfolio-rebalance-advisor";
 const ADVICE_BOUNDARY =
-  "Returns neutral portfolio exposure evidence for caller review only. It does not provide trading instructions, recommendations, or financial advice.";
+  "Portfolio evidence review for caller analysis only. Returns neutral exposure evidence and does not provide trading instructions.";
 
 const inputsZod = z.object({
   address: z
@@ -25,7 +25,7 @@ const inputsZod = z.object({
 export const tool = {
   slug: "portfolio-rebalance-advisor",
   version: "1.0.0",
-  displayName: "Portfolio Rebalance Advisor",
+  displayName: "Portfolio Evidence Review",
   description:
     `${ADVICE_BOUNDARY} Reads Base token holdings, labels concentration/gas-readiness evidence, and exposes stablecoin/core/altcoin position counts. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.`,
   category: "base",
