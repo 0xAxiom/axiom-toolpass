@@ -142,6 +142,14 @@ const runtimeSentinelChecks = [
       "payloadVersions",
     ],
   },
+  {
+    file: "tools/base/x402-cost-guard/lib.mjs",
+    required: [
+      "payment challenge payload version is not x402 v2",
+      "nonV2PayloadVersionPresent",
+      "payloadVersions",
+    ],
+  },
 ];
 
 for (const check of runtimeSentinelChecks) {
@@ -169,6 +177,26 @@ const docDriftChecks = [
       "Surface A ERC-8004 agent #54569",
       "NOT registered to ERC-8004 agent",
       "NOT discoverable on x402 Bazaar",
+      "x-tool-pass-signature",
+      "--wallet-provider private-key",
+      "privateKeyToAccount",
+    ],
+    required: [
+      "first_use_contract",
+      "toolsBySlug.<slug>.call",
+      "x402_contract",
+      "payment-required",
+      "x-payment-required",
+      "x-402-version",
+      "eip155:8453",
+      "payment-signature",
+      "maxAmountRequired/payTo/resource binding",
+      "toolpass_contract",
+      "Authorization: SIWE",
+      "custody_contract",
+      "managed wallet/provider",
+      "pass_only_contract",
+      "maxAmountRequired: '0'",
     ],
   },
   {
