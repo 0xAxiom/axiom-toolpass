@@ -165,6 +165,11 @@ const runtimeSentinelChecks = [
       "payment challenge payload version is not x402 v2",
       "nonV2PayloadVersionPresent",
       "payloadVersions",
+      "NEAR_EXPIRY_MS",
+      "quote expires within 60 seconds",
+      "one or more requirements expire within 60 seconds",
+      "cheapestCompatibleNearExpiry",
+      "!cheapestCompatibleNearExpiry",
     ],
   },
 ];
