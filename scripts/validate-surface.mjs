@@ -99,6 +99,23 @@ for (const lane of fs.readdirSync(TOOLS)) {
       violations.push(`${lane}/${slug}/route.mjs: tool.category is ${JSON.stringify(routeCategory)}, expected lane ${JSON.stringify(lane)}`);
     }
 
+    // Buyer-safety guard for public tool descriptors. Tool Pass endpoints may
+    // return evidence and risk labels, but generated catalogs must not market
+    // outputs as trading/rebalancing recommendations.
+    for (const phrase of [
+      "rebalancing suggestions",
+      "suggests rebalancing moves",
+      "trading recommendations",
+      "financial advice",
+    ]) {
+      if (phrase === "financial advice" && src.includes("does not provide trading instructions, recommendations, or financial advice")) {
+        continue;
+      }
+      if (src.toLowerCase().includes(phrase)) {
+        violations.push(`${lane}/${slug}/route.mjs: public descriptor must avoid advice/recommendation phrasing: ${JSON.stringify(phrase)}`);
+      }
+    }
+
     if (hasYaml) {
       const yaml = fs.readFileSync(yamlPath, "utf8");
       const yamlLane = yaml.match(/^lane:\s*["']?([^"'\s#]+)["']?/m)?.[1];
