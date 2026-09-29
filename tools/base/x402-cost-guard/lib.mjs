@@ -140,6 +140,11 @@ function extractAccepts(input) {
   return { accepts: [], source: "none", responseIntegrity };
 }
 
+function challengeVersionFromPayload(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value.x402Version ?? value.version ?? value.x402?.version ?? null;
+}
+
 function atomicUsdcToDecimal(value) {
   if (value == null) return null;
   const s = String(value);
@@ -339,6 +344,9 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
 
 export function guardX402Cost(input = {}) {
   const { accepts, source, responseIntegrity } = extractAccepts(input);
+  const parsedEnvelope = parseMaybeJson(input.envelope);
+  const payloadVersions = [...new Set([challengeVersionFromPayload(parsedEnvelope), challengeVersionFromPayload(input)].filter(v => v != null).map(String))];
+  const nonV2PayloadVersionPresent = payloadVersions.some(version => String(version).trim() !== "2");
   const {
     maxUsdc = 0.05,
     preferredNetwork = "eip155:8453",
@@ -386,9 +394,10 @@ export function guardX402Cost(input = {}) {
   if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
   if (responseIntegrity?.present && responseIntegrity.signatureSchemes.length === 0) warnings.push("response-integrity metadata omits signatureSchemes");
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
+  if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete });
@@ -426,6 +435,8 @@ export function guardX402Cost(input = {}) {
       resourceHosts,
       responseIntegrityIncomplete,
       responseIntegrity: responseIntegrity ?? { present: false },
+      payloadVersions,
+      nonV2PayloadVersionPresent,
     },
   };
 }
