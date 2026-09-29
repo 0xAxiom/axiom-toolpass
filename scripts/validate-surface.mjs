@@ -648,6 +648,14 @@ for (const relativePath of [
   }
 }
 
+const normieIdentityRoute = fs.readFileSync(path.join(TOOLS, "normies", "normie-identity", "route.mjs"), "utf8");
+if (!normieIdentityRoute.includes('method: "payment-signature or Tool Pass SIWE"')
+  || !normieIdentityRoute.includes('network: "eip155:8453"')
+  || !normieIdentityRoute.includes('maxAmountRequired: "2000"')
+  || !normieIdentityRoute.includes("Prefer payment-signature")) {
+  violations.push("tools/normies/normie-identity/route.mjs: tiered free _upgrade hint must expose payment-signature, eip155:8453, and maxAmountRequired 2000 for first-use premium retry");
+}
+
 // Tool-local first-use docs drift guard. Per-tool READMEs and STATUS files are
 // often copied into operator notes, so stale preview URLs or pre-registration
 // claims there can misroute agents even when the aggregate catalog is correct.
