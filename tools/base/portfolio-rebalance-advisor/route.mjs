@@ -11,6 +11,8 @@ import { z } from "zod";
 import { advisePortfolio } from "./lib.mjs";
 
 const ENDPOINT = "https://www.clawbots.org/api/tools/portfolio-rebalance-advisor";
+const ADVICE_BOUNDARY =
+  "Returns neutral portfolio exposure evidence for caller review only. It does not provide trading instructions, recommendations, or financial advice.";
 
 const inputsZod = z.object({
   address: z
@@ -25,7 +27,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "Portfolio Rebalance Advisor",
   description:
-    "Portfolio analysis and rebalancing suggestions for any wallet on Base. Reads all token holdings, evaluates concentration risk, identifies missing stablecoin/core positions, and suggests rebalancing moves. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.",
+    `${ADVICE_BOUNDARY} Reads Base token holdings, labels concentration/gas-readiness evidence, and exposes stablecoin/core/altcoin position counts. 5min cache. $0.05 USDC per call; AXIOM Tool Pass holders get free access.`,
   category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["portfolio", "rebalance", "defi", "base", "risk-management"],
@@ -64,7 +66,11 @@ export const tool = {
           required: ["symbol", "address", "balance", "type"],
         },
       },
-      suggestions: { type: "array", items: { type: "string" } },
+      suggestions: {
+        type: "array",
+        items: { type: "string" },
+        description: `${ADVICE_BOUNDARY} Legacy field name; values are evidence notes, not directives.`,
+      },
       flags:       { type: "array", items: { type: "string" } },
       metrics: {
         type: "object",
