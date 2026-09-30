@@ -154,6 +154,14 @@ The full tool surface is available as an MCP server:
 
 Tool manifests and docs should link the stable EIP mirror first: `https://eips.ethereum.org/EIPS/eip-8257`. The ERC mirror at `https://ercs.ethereum.org/ERCS/erc-8257` is useful as a secondary reference, but it has previously rendered with missing page chrome such as authors or table-of-contents fields during site issues. Do not make first-use Tool Pass docs depend on one mirror only. If one spec page drifts, callers should still have a second canonical path plus the live clawbots.org manifest receipt.
 
+### Tool SDK parity and reporting identity
+
+Tool SDK clients may let a caller type a friendly `--tool-ref`, but the server-side reporting identity must be resolved from live discovery and registry state, not copied from caller input. Accepted caller references can be a slug (`gas-oracle`), an ERC-8257 id (`116`), or a composite coordinate such as `8453,<toolRegistryAddress>,116`. External marketplace coordinates such as `8453,x402_bazaar,<id>` are discovery references, not Surface B reporting keys; resolve them through `/api/manifest`, then report the canonical Surface B tuple: `toolChainId`, `toolRegistryAddress`, `toolOnchainId`, and `toolSlug`.
+
+Pass-only predicateGate flows are zero-value identity proofs. They return `maxAmountRequired: "0"` on `eip155:8453` so a client can prove Tool Pass eligibility without pretending a paid settlement happened. Priced x402 flows must still settle/report the payment before premium data returns. Both paths are adapter-owned side effects, and the adapter must await verification, settlement/reporting, and Tool Pass usage receipts before response exit.
+
+Replay protection also belongs to the adapter boundary. A local in-memory replayGuard is only a per-instance stopgap in serverless; production parity needs a shared-store replayGuard if a settlement/reporting path depends on nonce or authorization single-use semantics across instances.
+
 ### Streaming status
 
 Current Tool Pass tools return final JSON. They are not NDJSON streaming endpoints, even when a dependency or model provider can stream internally. Any future long-running tool must declare `streaming: "ndjson"`, publish chunk schemas in the generated catalog, validate each chunk before sending it, and await x402 settlement, Tool Pass usage reporting, attribution, and cache side effects after the final chunk. First byte is not the receipt; completion is the validated terminal chunk plus awaited economic side effects.
