@@ -365,6 +365,8 @@ export function guardX402Cost(input = {}) {
   const compatible = requirements.filter(r => r.compatible).sort((a, b) => a.usdc - b.usdc);
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
+  const nearExpiryCount = requirements.filter(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS).length;
+  const cheapestCompatibleNearExpiry = Boolean(cheapestCompatible?.expiresAtMs != null && cheapestCompatible.expired === false && cheapestCompatible.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS);
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
   const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   const recipientDrift = recipients.length > 1;
@@ -397,7 +399,7 @@ export function guardX402Cost(input = {}) {
   if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !resourceHostDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete });
@@ -433,6 +435,8 @@ export function guardX402Cost(input = {}) {
       recipientCount: recipients.length,
       recipients,
       resourceHosts,
+      nearExpiryCount,
+      cheapestCompatibleNearExpiry,
       responseIntegrityIncomplete,
       responseIntegrity: responseIntegrity ?? { present: false },
       payloadVersions,
