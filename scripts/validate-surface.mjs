@@ -165,6 +165,11 @@ const runtimeSentinelChecks = [
       "payment challenge payload version is not x402 v2",
       "nonV2PayloadVersionPresent",
       "payloadVersions",
+      "NEAR_EXPIRY_MS",
+      "quote expires within 60 seconds",
+      "one or more requirements expire within 60 seconds",
+      "cheapestCompatibleNearExpiry",
+      "!cheapestCompatibleNearExpiry",
     ],
   },
 ];
@@ -424,6 +429,20 @@ if (fs.existsSync(readmePath)) {
   if (readmeRuntimeAdapterSentinels.some(sentinel => !readme.includes(sentinel))) {
     violations.push("README.md: runtime adapter docs must keep tool modules portable across Vercel, Cloudflare Workers fetch(request, env), and Express while assigning awaited side effects to adapters");
   }
+  const readmeToolSdkParitySentinels = [
+    "Tool SDK parity and reporting identity",
+    "--tool-ref",
+    "8453,<toolRegistryAddress>,116",
+    "8453,x402_bazaar,<id>",
+    "server-side reporting identity must be resolved from live discovery and registry state",
+    "Pass-only predicateGate flows are zero-value identity proofs",
+    "maxAmountRequired: \"0\"",
+    "adapter must await verification, settlement/reporting, and Tool Pass usage receipts",
+    "shared-store replayGuard",
+  ];
+  if (readmeToolSdkParitySentinels.some(sentinel => !readme.includes(sentinel))) {
+    violations.push("README.md: Tool SDK parity docs must distinguish caller --tool-ref references from server-resolved reporting identity, name composite coordinates, zero-value predicateGate flows, awaited reporting, and shared-store replayGuard requirements");
+  }
 }
 
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
@@ -483,7 +502,13 @@ if (fs.existsSync(architecturePath)) {
     "toolRegistryAddress",
     "toolOnchainId",
     "--tool-ref",
+    "8453,<toolRegistryAddress>,116",
+    "8453,x402_bazaar,<id>",
     "Servers must not treat the caller's `--tool-ref` as the reporting identity",
+    "server-side reporter authority",
+    "Pass-only predicateGate access",
+    "maxAmountRequired: \"0\"",
+    "shared-store replayGuard",
     "awaited payment verification, settlement/reporting",
     "compatibility harness in the website checkout",
   ];
@@ -666,6 +691,14 @@ for (const relativePath of [
       violations.push(`${relativePath}: raw/private-key-shaped auth example is forbidden: ${JSON.stringify(phrase)}`);
     }
   }
+}
+
+const normieIdentityRoute = fs.readFileSync(path.join(TOOLS, "normies", "normie-identity", "route.mjs"), "utf8");
+if (!normieIdentityRoute.includes('method: "payment-signature or Tool Pass SIWE"')
+  || !normieIdentityRoute.includes('network: "eip155:8453"')
+  || !normieIdentityRoute.includes('maxAmountRequired: "2000"')
+  || !normieIdentityRoute.includes("Prefer payment-signature")) {
+  violations.push("tools/normies/normie-identity/route.mjs: tiered free _upgrade hint must expose payment-signature, eip155:8453, and maxAmountRequired 2000 for first-use premium retry");
 }
 
 // Tool-local first-use docs drift guard. Per-tool READMEs and STATUS files are

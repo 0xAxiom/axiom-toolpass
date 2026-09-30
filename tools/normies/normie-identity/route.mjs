@@ -118,10 +118,12 @@ export async function handler({ input, tier }) {
     return {
       ...base,
       _upgrade: {
-        method: "Authorization: SIWE or x402 micropayment",
-        hint: "Hold ≥1 AXIOM Tool Pass and send `Authorization: SIWE <message>.<signature>`, or pay $0.002 USDC via x402, to unlock the full agent persona (backstory, greeting, personality traits, communication style, quirks).",
+        method: "payment-signature or Tool Pass SIWE",
+        hint: "Premium persona fields unlock with either the paid x402 challenge advertised in /api/manifest (Base eip155:8453, maxAmountRequired 2000) or `Authorization: SIWE <base64url(message)>.<0xsignature>` from a wallet holding an AXIOM Tool Pass. Prefer payment-signature for paid retries; x-payment is legacy compatibility.",
         x402: ENDPOINT,
+        network: "eip155:8453",
         priceUsdc: "0.002",
+        maxAmountRequired: "2000",
       },
     };
   }
