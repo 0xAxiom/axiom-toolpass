@@ -22,6 +22,8 @@ const BASE_URL = (process.env.AXIOM_TOOLPASS_BASE_URL || DEFAULT_BASE_URL).repla
 const REQUEST_TIMEOUT_MS = Number(process.env.AXIOM_TOOLPASS_VERIFY_TIMEOUT_MS || 12_000);
 const MAX_BODY_CHARS = Number(process.env.AXIOM_TOOLPASS_VERIFY_MAX_BODY_CHARS || 8_192);
 
+const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+
 const failures = [];
 const warnings = [];
 const routeRows = [];
@@ -123,11 +125,117 @@ function header(response, name) {
   return response.headers.get(name);
 }
 
+function parseJsonMaybe(text) {
+  if (!text || typeof text !== "string") return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function parseBase64JsonMaybe(value) {
+  if (!value || typeof value !== "string") return null;
+  try {
+    return JSON.parse(Buffer.from(value, "base64").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function normalizeAddress(value) {
+  return typeof value === "string" ? value.toLowerCase() : value;
+}
+
+function normalizeAmount(value) {
+  return value == null ? null : String(value);
+}
+
 function accessNeedsChallenge(access) {
   return Boolean(access?.x402 || access?.identityProof || access?.mode === "pass" || access?.mode === "paid-or-pass");
 }
 
-function checkChallengeHeaders(slug, manifestTool, response) {
+function pickAccepts(envelope) {
+  if (Array.isArray(envelope?.accepts)) return envelope.accepts;
+  if (Array.isArray(envelope?.paymentRequirements)) return envelope.paymentRequirements;
+  if (Array.isArray(envelope?.x402?.paymentRequirements)) return envelope.x402.paymentRequirements;
+  return [];
+}
+
+function checkPaymentRequirement(slug, manifestTool, requirement, source) {
+  const x402 = manifestTool.access?.x402;
+  const identityProof = manifestTool.access?.identityProof;
+  if (!x402 && !identityProof) return;
+  if (!requirement || typeof requirement !== "object") {
+    fail(`${slug}: ${source} did not expose a parseable payment requirement object`);
+    return;
+  }
+
+  const expectedMax = normalizeAmount(x402?.maxAmountRequired ?? identityProof?.maxAmountRequired ?? "0");
+  const expectedNetwork = x402?.network ?? identityProof?.network ?? "eip155:8453";
+  const expectedResource = x402?.resource ?? identityProof?.resource ?? `${BASE_URL}/api/tools/${slug}`;
+  const expectedPayTo = normalizeAddress(x402?.payTo ?? x402?.recipient ?? identityProof?.payTo);
+
+  if (requirement.scheme && requirement.scheme !== "exact") {
+    fail(`${slug}: ${source} scheme ${requirement.scheme} is not exact`);
+  }
+  if (requirement.network !== expectedNetwork) {
+    fail(`${slug}: ${source} network ${requirement.network} does not match manifest ${expectedNetwork}`);
+  }
+  if (normalizeAmount(requirement.maxAmountRequired) !== expectedMax) {
+    fail(`${slug}: ${source} maxAmountRequired ${requirement.maxAmountRequired} does not match manifest ${expectedMax}`);
+  }
+  if (expectedResource && requirement.resource !== expectedResource) {
+    fail(`${slug}: ${source} resource ${requirement.resource} does not match manifest ${expectedResource}`);
+  }
+  if (expectedPayTo && normalizeAddress(requirement.payTo) !== expectedPayTo) {
+    fail(`${slug}: ${source} payTo ${requirement.payTo} does not match manifest ${expectedPayTo}`);
+  }
+  if (x402 && normalizeAddress(requirement.asset) !== BASE_USDC) {
+    fail(`${slug}: ${source} asset ${requirement.asset} is not Base USDC ${BASE_USDC}`);
+  }
+  if (identityProof && normalizeAmount(requirement.maxAmountRequired) !== "0") {
+    fail(`${slug}: ${source} identity proof must be zero-value, got ${requirement.maxAmountRequired}`);
+  }
+}
+
+function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
+  const primaryHeader = header(response, "payment-required");
+  const legacyHeader = header(response, "x-payment-required");
+  const headerEnvelope = parseBase64JsonMaybe(primaryHeader) || parseJsonMaybe(primaryHeader);
+  const legacyEnvelope = parseBase64JsonMaybe(legacyHeader) || parseJsonMaybe(legacyHeader);
+  const bodyEnvelope = parseJsonMaybe(responseText);
+
+  if (primaryHeader && !headerEnvelope) {
+    fail(`${slug}: payment-required header is not parseable base64 JSON`);
+  }
+  if (legacyHeader && !legacyEnvelope) {
+    fail(`${slug}: x-payment-required header is not parseable base64 JSON`);
+  }
+  if (primaryHeader && legacyHeader && primaryHeader !== legacyHeader) {
+    fail(`${slug}: payment-required and x-payment-required headers differ`);
+  }
+
+  const bodyAccepts = pickAccepts(bodyEnvelope);
+  const headerAccepts = pickAccepts(headerEnvelope);
+  if (!bodyAccepts.length) {
+    fail(`${slug}: 402 body missing accepts/paymentRequirements array`);
+  }
+  if (!headerAccepts.length) {
+    fail(`${slug}: payment-required header missing accepts/paymentRequirements array`);
+  }
+  if (bodyEnvelope?.x402Version !== 2 && bodyEnvelope?.version !== 2) {
+    fail(`${slug}: 402 body x402Version/version is not 2`);
+  }
+  if (headerEnvelope?.x402Version !== 2 && headerEnvelope?.version !== 2) {
+    fail(`${slug}: payment-required header x402Version/version is not 2`);
+  }
+
+  checkPaymentRequirement(slug, manifestTool, bodyAccepts[0], "402 body");
+  checkPaymentRequirement(slug, manifestTool, headerAccepts[0], "payment-required header");
+}
+
+function checkChallengeHeaders(slug, manifestTool, response, responseText) {
   const access = manifestTool.access || {};
   if (!accessNeedsChallenge(access)) return;
   if (response.status === 200 && (access.mode === "tiered" || access.freeTier)) {
@@ -153,6 +261,10 @@ function checkChallengeHeaders(slug, manifestTool, response) {
       fail(`${slug}: manifest x402 resource ${expectedResource} is not bound to ${BASE_URL}/api/tools/${slug}`);
     }
   }
+
+  if (response.status === 402 && hasPaymentRequired) {
+    checkChallengeEnvelope(slug, manifestTool, response, responseText);
+  }
 }
 
 async function probeRoute(slug, manifestTool) {
@@ -166,13 +278,13 @@ async function probeRoute(slug, manifestTool) {
   }
 
   const response = await fetchWithTimeout(url, options);
+  const responseText = await readBoundedText(response);
   routeRows.push({ slug, method, status: response.status });
   if (!statusIsRoutePresent(response.status)) {
-    const text = await readBoundedText(response);
-    fail(`${slug}: ${method} ${url} returned ${response.status}: ${text.slice(0, 240)}`);
+    fail(`${slug}: ${method} ${url} returned ${response.status}: ${responseText.slice(0, 240)}`);
     return;
   }
-  checkChallengeHeaders(slug, manifestTool, response);
+  checkChallengeHeaders(slug, manifestTool, response, responseText);
 }
 
 async function probeWellKnown(slug) {
