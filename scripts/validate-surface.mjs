@@ -170,6 +170,8 @@ const runtimeSentinelChecks = [
       "one or more requirements expire within 60 seconds",
       "cheapestCompatibleNearExpiry",
       "!cheapestCompatibleNearExpiry",
+      "pathFromResource",
+      "resourcePathDrift",
     ],
   },
 ];
