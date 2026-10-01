@@ -104,6 +104,27 @@ async function fetchJson(url) {
   }
 }
 
+async function postJsonRpc(method, params = {}, id = 1) {
+  const response = await fetchWithTimeout(`${BASE_URL}/api/mcp`, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    fail(`/api/mcp ${method} returned ${response.status}: ${text.slice(0, 240)}`);
+    return null;
+  }
+  const payload = parseJsonMaybe(text);
+  if (!payload) {
+    fail(`/api/mcp ${method} did not return JSON-RPC JSON`);
+    return null;
+  }
+  if (payload.jsonrpc !== "2.0") fail(`/api/mcp ${method} response missing jsonrpc=2.0`);
+  if (payload.error) fail(`/api/mcp ${method} returned JSON-RPC error: ${JSON.stringify(payload.error).slice(0, 240)}`);
+  return payload.result || null;
+}
+
 function exampleUrl(call) {
   if (call?.example?.url) return call.example.url;
   return call?.endpoint;
@@ -267,6 +288,70 @@ function checkChallengeHeaders(slug, manifestTool, response, responseText) {
   }
 }
 
+async function checkMcpSurface(manifest, localSlugs) {
+  const cardUrl = `${BASE_URL}/.well-known/mcp.json`;
+  const card = await fetchJson(cardUrl);
+  if (card.protocolVersion !== "2025-06-18" && card.schema_version !== "2025-06-18") {
+    fail(`/.well-known/mcp.json protocolVersion/schema_version drifted: ${card.protocolVersion || card.schema_version}`);
+  }
+  if (!String(card.transport?.url || card.endpoint || "").includes("/api/mcp") && !JSON.stringify(card).includes(`${BASE_URL}/api/mcp`)) {
+    fail("/.well-known/mcp.json does not advertise /api/mcp");
+  }
+
+  const discover = await postJsonRpc("server/discover", {}, 101);
+  if (discover) {
+    const methods = new Set(discover.methods || []);
+    for (const method of ["initialize", "tools/list", "tools/call", "server/discover"]) {
+      if (!methods.has(method)) fail(`/api/mcp server/discover missing method ${method}`);
+    }
+    if (discover.counts?.tools !== localSlugs.size) {
+      fail(`/api/mcp server/discover counts.tools=${discover.counts?.tools} but local deployable tools=${localSlugs.size}`);
+    }
+    if (discover.counts?.onChain !== manifest.stats?.onChain) {
+      fail(`/api/mcp server/discover counts.onChain=${discover.counts?.onChain} but manifest stats.onChain=${manifest.stats?.onChain}`);
+    }
+    const x402 = discover.authPayment?.x402 || {};
+    const challengeHeaders = x402.challengeHeaders || {};
+    if (x402.network !== "eip155:8453") fail(`/api/mcp server/discover x402 network ${x402.network} is not eip155:8453`);
+    if (x402.paymentAuthorization !== "payment-signature") fail("/api/mcp server/discover does not advertise payment-signature retry transport");
+    if (challengeHeaders.primary !== "payment-required" || challengeHeaders.legacyMirror !== "x-payment-required" || challengeHeaders.version !== "x-402-version") {
+      fail("/api/mcp server/discover missing header-native x402 challenge names");
+    }
+  }
+
+  const list = await postJsonRpc("tools/list", {}, 102);
+  const mcpTools = Array.isArray(list?.tools) ? list.tools : [];
+  if (!mcpTools.length) {
+    fail("/api/mcp tools/list returned no tools");
+    return;
+  }
+  if (mcpTools.length !== localSlugs.size) {
+    fail(`/api/mcp tools/list returned ${mcpTools.length} tools but local deployable tools=${localSlugs.size}`);
+  }
+  const mcpByName = new Map(mcpTools.map((tool) => [tool.name, tool]));
+  for (const slug of localSlugs) {
+    const mcpTool = mcpByName.get(slug);
+    const manifestTool = manifest.toolsBySlug?.[slug];
+    if (!mcpTool) {
+      fail(`/api/mcp tools/list missing local slug ${slug}`);
+      continue;
+    }
+    if (!mcpTool.inputSchema || mcpTool.inputSchema.type !== "object") fail(`${slug}: MCP tool missing object inputSchema`);
+    if (!mcpTool.outputSchema || mcpTool.outputSchema.type !== "object") fail(`${slug}: MCP tool missing object outputSchema`);
+    const meta = mcpTool._meta || {};
+    if (meta["axiom/endpoint"] !== `${BASE_URL}/api/tools/${slug}`) fail(`${slug}: MCP _meta axiom/endpoint mismatch: ${meta["axiom/endpoint"]}`);
+    if (meta["erc8257/toolId"] !== manifestTool?.onChain?.toolId) fail(`${slug}: MCP _meta erc8257/toolId ${meta["erc8257/toolId"]} does not match manifest ${manifestTool?.onChain?.toolId}`);
+    if (manifestTool?.access?.x402) {
+      const pricing = meta["x402/pricing"] || {};
+      if (pricing.network !== "eip155:8453") fail(`${slug}: MCP x402 pricing network ${pricing.network} is not eip155:8453`);
+      if (pricing.paymentAuthorization !== "payment-signature") fail(`${slug}: MCP x402 pricing missing payment-signature retry transport`);
+      if (normalizeAmount(pricing.maxAmountRequired) !== normalizeAmount(manifestTool.access.x402.maxAmountRequired)) {
+        fail(`${slug}: MCP x402 maxAmountRequired ${pricing.maxAmountRequired} does not match manifest ${manifestTool.access.x402.maxAmountRequired}`);
+      }
+    }
+  }
+}
+
 async function probeRoute(slug, manifestTool) {
   const call = manifestTool.call || {};
   const method = String(call.method || "GET").toUpperCase();
@@ -341,6 +426,8 @@ for (const slug of [...localSlugs].sort()) {
   await probeWellKnown(slug);
   await probeRoute(slug, manifestTool);
 }
+
+await checkMcpSurface(manifest, localSlugs);
 
 const byStatus = new Map();
 for (const row of routeRows) byStatus.set(row.status, (byStatus.get(row.status) || 0) + 1);
