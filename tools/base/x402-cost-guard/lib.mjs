@@ -156,6 +156,12 @@ function atomicUsdcToDecimal(value) {
   }
 }
 
+function sumUsdc(values) {
+  const amounts = values.filter(v => typeof v === "number" && Number.isFinite(v));
+  if (amounts.length === 0) return null;
+  return Number(amounts.reduce((sum, value) => sum + value, 0).toFixed(6));
+}
+
 function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") {
@@ -379,6 +385,8 @@ export function guardX402Cost(input = {}) {
   const compatible = requirements.filter(r => r.compatible).sort((a, b) => a.usdc - b.usdc);
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
+  const totalQuotedUsdc = sumUsdc(requirements.map(r => r.usdc));
+  const compatibleQuotedUsdc = sumUsdc(compatible.map(r => r.usdc));
   const nearExpiryCount = requirements.filter(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS).length;
   const cheapestCompatibleNearExpiry = Boolean(cheapestCompatible?.expiresAtMs != null && cheapestCompatible.expired === false && cheapestCompatible.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS);
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
@@ -435,6 +443,8 @@ export function guardX402Cost(input = {}) {
     allowed: decision === "allow",
     actionPlan,
     maxUsdc,
+    totalQuotedUsdc,
+    compatibleQuotedUsdc,
     cheapestCompatible,
     cheapestUsdc,
     compatibleCount: compatible.length,
@@ -449,6 +459,8 @@ export function guardX402Cost(input = {}) {
       signerSafety,
       inputSource: source,
       inputCount: accepts.length,
+      totalQuotedUsdc,
+      compatibleQuotedUsdc,
       recipientCount: recipients.length,
       recipients,
       resourceHosts,
