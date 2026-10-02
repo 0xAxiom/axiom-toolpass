@@ -20,7 +20,7 @@ const TOOLS = path.join(ROOT, "tools");
 const DEFAULT_BASE_URL = "https://www.clawbots.org";
 const BASE_URL = (process.env.AXIOM_TOOLPASS_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, "");
 const REQUEST_TIMEOUT_MS = Number(process.env.AXIOM_TOOLPASS_VERIFY_TIMEOUT_MS || 12_000);
-const MAX_BODY_CHARS = Number(process.env.AXIOM_TOOLPASS_VERIFY_MAX_BODY_CHARS || 8_192);
+const MAX_BODY_CHARS = Number(process.env.AXIOM_TOOLPASS_VERIFY_MAX_BODY_CHARS || 65_536);
 
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 
