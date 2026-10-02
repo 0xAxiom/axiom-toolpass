@@ -418,6 +418,115 @@ function amountToUsdc(amount) {
   }
 }
 
+function normalizeExpectedAddress(value) {
+  if (value == null || value === "") return null;
+  return String(value).trim().toLowerCase();
+}
+
+function normalizeExpectedResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).toString();
+  } catch {
+    return String(value).trim();
+  }
+}
+
+function normalizeExpectedResourceHost(value) {
+  if (value == null || value === "") return null;
+  const raw = String(value).trim();
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.toLowerCase();
+  } catch {
+    return raw.toLowerCase();
+  }
+}
+
+function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
+  const maxUsdc = expected.maxUsdc == null ? null : Number(expected.maxUsdc);
+  const expectedNetwork = normalizeNetwork(expected.network ?? null);
+  const expectedPayTo = normalizeExpectedAddress(expected.payTo);
+  const expectedResource = normalizeExpectedResource(expected.resource);
+  const callerExpectedResourceHost = normalizeExpectedResourceHost(expected.resourceHost ?? hostnameFromResource(expected.resource));
+  const expectedResourceHost = normalizeExpectedResourceHost(callerExpectedResourceHost ?? probedUrl.hostname);
+  const failures = [];
+  const warnings = [];
+  const matchingRequirementIndexes = [];
+  const explicitExpectationKeys = [
+    expected.maxUsdc == null ? null : "maxUsdc",
+    expected.network == null || expected.network === "" ? null : "network",
+    expected.payTo == null || expected.payTo === "" ? null : "payTo",
+    expected.resource == null || expected.resource === "" ? null : "resource",
+    expected.resourceHost == null || expected.resourceHost === "" ? null : "resourceHost",
+  ].filter(Boolean);
+
+  if (expected.maxUsdc != null && (!Number.isFinite(maxUsdc) || maxUsdc < 0)) {
+    failures.push("expected.maxUsdc must be a non-negative number");
+  }
+  if (explicitExpectationKeys.length === 0) {
+    warnings.push("caller supplied no explicit signer expectations; do not invoke signer until maxUsdc plus payTo/resource/network expectations are approved");
+  }
+
+  normalized.forEach((requirement, index) => {
+    const amountUsdc = amountToUsdc(requirement.maxAmountRequired);
+    const resourceHost = hostnameFromResource(requirement.resource);
+    let matches = true;
+
+    if (maxUsdc != null && Number.isFinite(maxUsdc) && amountUsdc != null && amountUsdc > maxUsdc) {
+      failures.push(`requirement[${index}] amount ${amountUsdc} USDC exceeds expected.maxUsdc ${maxUsdc}`);
+      matches = false;
+    }
+    if (maxUsdc != null && Number.isFinite(maxUsdc) && amountUsdc == null) {
+      warnings.push(`requirement[${index}] maxAmountRequired is not an atomic USDC integer; caller must not sign until amount is understood`);
+      matches = false;
+    }
+    if (expectedNetwork && requirement.network !== expectedNetwork) {
+      failures.push(`requirement[${index}] network ${requirement.network || "<missing>"} does not match expected.network ${expectedNetwork}`);
+      matches = false;
+    }
+    if (expectedPayTo && normalizeExpectedAddress(requirement.payTo) !== expectedPayTo) {
+      failures.push(`requirement[${index}] payTo ${requirement.payTo || "<missing>"} does not match expected.payTo ${expectedPayTo}`);
+      matches = false;
+    }
+    if (expectedResource && normalizeExpectedResource(requirement.resource) !== expectedResource) {
+      failures.push(`requirement[${index}] resource ${requirement.resource || "<missing>"} does not match expected.resource ${expectedResource}`);
+      matches = false;
+    }
+    if (expectedResourceHost && resourceHost !== expectedResourceHost) {
+      failures.push(`requirement[${index}] resource host ${resourceHost || "<missing>"} does not match expected.resourceHost ${expectedResourceHost}`);
+      matches = false;
+    }
+    if (requirement.expired === true || requirement.notYetValid === true || requirement.invalidTimingWindow === true) {
+      matches = false;
+    }
+    if (matches) matchingRequirementIndexes.push(index);
+  });
+
+  if (normalized.length === 0) warnings.push("no payment requirements were available to compare against caller expectations");
+  if ((expectedNetwork || expectedPayTo || expectedResource || expectedResourceHost || maxUsdc != null) && normalized.length > 0 && matchingRequirementIndexes.length === 0) {
+    warnings.push("no payment requirement matched every caller expectation; do not invoke signer until the mismatch is resolved");
+  }
+
+  const verdict = failures.length > 0 ? "fail" : warnings.length > 0 ? "review" : "pass";
+  return {
+    verdict,
+    mayInvokeSigner: verdict === "pass",
+    expected: {
+      maxUsdc: maxUsdc == null || !Number.isFinite(maxUsdc) ? null : maxUsdc,
+      network: expectedNetwork,
+      payTo: expectedPayTo,
+      resource: expectedResource,
+      resourceHost: expectedResourceHost,
+    },
+    matchingRequirementIndexes,
+    failures,
+    warnings,
+    note: verdict === "pass"
+      ? "caller expectations match at least one live payment requirement; bind the exact requirement fields into the payment-signature retry"
+      : "do_not_invoke_signer_until_verdict_changes",
+  };
+}
+
 async function readBodyWithCap(res, maxBytes = MAX_BODY_BYTES) {
   if (!res.body?.getReader) {
     const fallback = await res.text();
@@ -512,7 +621,7 @@ function normalizeTimeoutMs(timeoutMs) {
   return value;
 }
 
-export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS, expected = {} }) {
   const url = await assertSafeUrl(rawUrl);
   const probeMethod = normalizeProbeMethod(method);
   const probeTimeoutMs = normalizeTimeoutMs(timeoutMs);
@@ -557,6 +666,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const unparsableResourceBindings = normalized.filter(r => r.resource && hostnameFromResource(r.resource) == null).length;
   const requirementFingerprints = normalized.map(fingerprintRequirement);
   const requirementHashesSha256 = normalized.map(hashRequirement);
+  const callerChecks = evaluateCallerExpectations(expected, normalized, url);
   const warnings = [];
   if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
   if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset");
@@ -594,6 +704,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
     payTo: [...new Set(normalized.map(r => r.payTo).filter(Boolean))],
     retryable: res.status === 402 || res.status === 429 || res.status >= 500,
     warnings,
+    callerChecks,
     latencyMs: Date.now() - started,
     fetchedAt: new Date().toISOString(),
     evidence: {
