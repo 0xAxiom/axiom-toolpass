@@ -388,6 +388,8 @@ if (fs.existsSync(readmePath)) {
     "HTTP Message Signatures",
     "registrationUrl",
     "signatureSchemes",
+    "already anchored per-tool ERC-8257 manifests may preserve a legacy `authentication.header` example",
+    "non-anchored discovery surfaces teach `payment-signature` without mutating registered manifest hashes",
   ];
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
     violations.push("README.md: x402 first-use docs must name header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
@@ -450,8 +452,8 @@ if (fs.existsSync(readmePath)) {
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
 if (fs.existsSync(howToPath)) {
   const howTo = fs.readFileSync(howToPath, "utf8");
-  if (!howTo.includes("payment-required") || !howTo.includes("x-payment-required") || !howTo.includes("x-402-version") || !howTo.includes("payment-signature") || !howTo.includes("header challenge first") || !howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes")) {
-    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and EIP-3009 validAfter clock-skew handling");
+  if (!howTo.includes("payment-required") || !howTo.includes("x-payment-required") || !howTo.includes("x-402-version") || !howTo.includes("payment-signature") || !howTo.includes("header challenge first") || !howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes") || !howTo.includes("legacy `authentication.header` example") || !howTo.includes("aggregate `/api/manifest` first-use metadata")) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, EIP-3009 validAfter clock-skew handling, and the hash-stable per-tool manifest vs aggregate first-use metadata boundary");
   }
   const howToAdviceBoundarySentinels = [
     "must not provide financial advice or trading recommendations",
