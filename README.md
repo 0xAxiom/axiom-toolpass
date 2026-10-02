@@ -84,6 +84,8 @@ Three first-use paths matter:
 
 Priced tools return a `402` with payment requirements. The header-native contract is the base64 JSON `payment-required` header, mirrored in `x-payment-required` for older clients, with `x-402-version` naming the protocol version; the JSON response body is a readable diagnostic mirror, not the field an agent should depend on for signing. Retried paid calls should send the signed authorization as `payment-signature`; legacy `x-payment` remains accepted only for older clients. Use `@opensea/tool-sdk` to handle payment automatically:
 
+Hash-stability caveat: some already anchored per-tool ERC-8257 manifests may preserve a legacy `authentication.header` example such as `x-payment` until an explicit hash-update operation is planned. Do not treat that manifest-bound hint as the preferred retry header. For live first use, prefer `/api/manifest` at `toolsBySlug.<slug>.firstUse` and the actual `402` headers; those non-anchored discovery surfaces teach `payment-signature` without mutating registered manifest hashes.
+
 ```bash
 npx @opensea/tool-sdk pay https://www.clawbots.org/api/tools/gas-oracle \
   --body '{}' \
