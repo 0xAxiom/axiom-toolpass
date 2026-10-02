@@ -151,6 +151,8 @@ Spec references are supporting evidence, not the consumer contract. For ERC-8257
 
 Buyer examples must preserve the custody boundary as part of the architecture. Paid x402 docs should tell callers to parse the header-native challenge before signing, point callers at managed wallet/provider, Bankr, browser-wallet, or local-signer paths the agent is already authorized to use, then require an explicit maximum spend ceiling, `maxAmountRequired` comparison, approved `network`/`asset`/`payTo`/`resource` binding, `payment-signature` retry transport, response-integrity metadata preservation, and EIP-3009 `validAfter` clock-skew handling before any payment proof is signed. Do not introduce raw-private-key-shaped examples into first-use docs just to make a snippet runnable.
 
+Surface B payment descriptors are fixed-price-only until explicit `upto`/metered support lands. A route descriptor or manifest must not advertise metered pricing before the website adapter, aggregate discovery surfaces, MCP metadata, and Tool SDK reporting path can prove usage accounting. Metered x402 needs a single-use nonce, a validAfter/deadline window, resource and recipient binding, usage measurement, and settlement amount is actual usage and must be <= the signed maximum.
+
 ### Tool SDK parity and usage reporting
 
 Surface B callers can discover tools by slug, by ERC-8257 id, or through SDK-level catalogs. Reporting must therefore use a composite key instead of a single ambiguous string:
