@@ -447,13 +447,24 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   const expectedNetwork = normalizeNetwork(expected.network ?? null);
   const expectedPayTo = normalizeExpectedAddress(expected.payTo);
   const expectedResource = normalizeExpectedResource(expected.resource);
-  const expectedResourceHost = normalizeExpectedResourceHost(expected.resourceHost ?? hostnameFromResource(expected.resource) ?? probedUrl.hostname);
+  const callerExpectedResourceHost = normalizeExpectedResourceHost(expected.resourceHost ?? hostnameFromResource(expected.resource));
+  const expectedResourceHost = normalizeExpectedResourceHost(callerExpectedResourceHost ?? probedUrl.hostname);
   const failures = [];
   const warnings = [];
   const matchingRequirementIndexes = [];
+  const explicitExpectationKeys = [
+    expected.maxUsdc == null ? null : "maxUsdc",
+    expected.network == null || expected.network === "" ? null : "network",
+    expected.payTo == null || expected.payTo === "" ? null : "payTo",
+    expected.resource == null || expected.resource === "" ? null : "resource",
+    expected.resourceHost == null || expected.resourceHost === "" ? null : "resourceHost",
+  ].filter(Boolean);
 
   if (expected.maxUsdc != null && (!Number.isFinite(maxUsdc) || maxUsdc < 0)) {
     failures.push("expected.maxUsdc must be a non-negative number");
+  }
+  if (explicitExpectationKeys.length === 0) {
+    warnings.push("caller supplied no explicit signer expectations; do not invoke signer until maxUsdc plus payTo/resource/network expectations are approved");
   }
 
   normalized.forEach((requirement, index) => {
