@@ -579,12 +579,13 @@ function canonicalJson(value) {
 }
 
 function signingBoundRequirementFields(req) {
+  const amount = req.maxAmountRequired ?? req.amount ?? req.price ?? req.maxAmount ?? null;
   return {
     scheme: req.scheme ?? null,
     network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
     asset: req.asset == null ? null : String(req.asset).toLowerCase(),
     payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
-    maxAmountRequired: req.maxAmountRequired ?? null,
+    maxAmountRequired: amount,
     resource: req.resource ?? null,
     expiresAt: req.expiresAt ?? null,
     validAfter: req.validAfter ?? null,
