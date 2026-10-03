@@ -223,10 +223,16 @@ function checkPaymentRequirement(slug, manifestTool, requirement, source) {
 function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
   const primaryHeader = header(response, "payment-required");
   const legacyHeader = header(response, "x-payment-required");
-  const headerEnvelope = parseBase64JsonMaybe(primaryHeader) || parseJsonMaybe(primaryHeader);
-  const legacyEnvelope = parseBase64JsonMaybe(legacyHeader) || parseJsonMaybe(legacyHeader);
+  const headerEnvelope = parseBase64JsonMaybe(primaryHeader);
+  const legacyEnvelope = parseBase64JsonMaybe(legacyHeader);
   const bodyEnvelope = parseJsonMaybe(responseText);
 
+  if (primaryHeader && parseJsonMaybe(primaryHeader)) {
+    fail(`${slug}: payment-required header is raw JSON; expected base64 JSON`);
+  }
+  if (legacyHeader && parseJsonMaybe(legacyHeader)) {
+    fail(`${slug}: x-payment-required header is raw JSON; expected base64 JSON`);
+  }
   if (primaryHeader && !headerEnvelope) {
     fail(`${slug}: payment-required header is not parseable base64 JSON`);
   }
@@ -372,7 +378,66 @@ async function probeRoute(slug, manifestTool) {
   checkChallengeHeaders(slug, manifestTool, response, responseText);
 }
 
-async function probeWellKnown(slug) {
+function arrayIncludesObjectWhere(items, predicate) {
+  return Array.isArray(items) && items.some((item) => item && typeof item === "object" && predicate(item));
+}
+
+function checkWellKnownManifest(slug, manifestTool, manifest) {
+  const manifestSlug = manifest?.name || manifest?.slug || manifest?.id;
+  if (manifestSlug && typeof manifestSlug === "string" && !manifestSlug.includes(slug)) {
+    warn(`${slug}: well-known manifest name/id does not include slug (${manifestSlug})`);
+  }
+  if (manifest?.type !== "https://eips.ethereum.org/EIPS/eip-8257#tool-manifest-v1") {
+    fail(`${slug}: well-known manifest type drifted from ERC-8257 native manifest URL`);
+  }
+  if (manifest?.endpoint !== `${BASE_URL}/api/tools/${slug}`) {
+    fail(`${slug}: well-known endpoint ${manifest?.endpoint} is not the canonical route`);
+  }
+
+  const onChain = manifestTool?.onChain || {};
+  if (manifest?.onChain?.toolId !== onChain.toolId) {
+    fail(`${slug}: well-known onChain.toolId ${manifest?.onChain?.toolId} does not match aggregate manifest ${onChain.toolId}`);
+  }
+  if (manifest?.onChain?.chainId !== onChain.chainId) {
+    fail(`${slug}: well-known onChain.chainId ${manifest?.onChain?.chainId} does not match aggregate manifest ${onChain.chainId}`);
+  }
+  if (normalizeAddress(manifest?.onChain?.registry) !== normalizeAddress(onChain.registry)) {
+    fail(`${slug}: well-known onChain.registry ${manifest?.onChain?.registry} does not match aggregate manifest ${onChain.registry}`);
+  }
+
+  const access = manifestTool?.access || {};
+  const x402 = access.x402;
+  if (x402) {
+    if (normalizeAddress(manifest?.creatorAddress) !== normalizeAddress(x402.payTo || x402.recipient)) {
+      fail(`${slug}: well-known creatorAddress ${manifest?.creatorAddress} does not match x402 payTo/recipient`);
+    }
+    const hasPricing = arrayIncludesObjectWhere(manifest?.pricing, (entry) => (
+      entry.protocol === "x402"
+      && entry.asset === "USDC"
+      && String(entry.amount) === String(x402.amount)
+      && normalizeAddress(entry.recipient) === normalizeAddress(x402.payTo || x402.recipient)
+    ));
+    if (!hasPricing) {
+      fail(`${slug}: well-known pricing missing x402 USDC amount/recipient matching aggregate manifest`);
+    }
+    const hasX402Auth = arrayIncludesObjectWhere(manifest?.authentication, (entry) => entry.type === "x402");
+    if (!hasX402Auth) fail(`${slug}: well-known authentication missing x402 entry`);
+  }
+
+  if (access.toolPass) {
+    const hasSiweAuth = arrayIncludesObjectWhere(manifest?.authentication, (entry) => (
+      entry.type === "siwe"
+      && entry.header === "Authorization: SIWE <base64url(message)>.<0xsignature>"
+      && Number(entry.chainId) === 8453
+      && normalizeAddress(entry.passContract) === normalizeAddress(access.toolPass.contract)
+    ));
+    if (!hasSiweAuth) {
+      fail(`${slug}: well-known authentication missing SIWE Tool Pass entry matching aggregate manifest`);
+    }
+  }
+}
+
+async function probeWellKnown(slug, manifestTool) {
   const url = `${BASE_URL}/.well-known/ai-tool/${slug}.json`;
   const response = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
   if (!response.ok) {
@@ -383,10 +448,7 @@ async function probeWellKnown(slug) {
   const text = await readBoundedText(response);
   try {
     const manifest = JSON.parse(text);
-    const manifestSlug = manifest?.name || manifest?.slug || manifest?.id;
-    if (manifestSlug && typeof manifestSlug === "string" && !manifestSlug.includes(slug)) {
-      warn(`${slug}: well-known manifest name/id does not include slug (${manifestSlug})`);
-    }
+    checkWellKnownManifest(slug, manifestTool, manifest);
   } catch (error) {
     fail(`${slug}: well-known manifest JSON parse failed: ${error.message}`);
   }
@@ -423,7 +485,7 @@ for (const slug of [...localSlugs].sort()) {
   if (!manifestTool.onChain?.toolId) {
     fail(`${slug}: manifest missing onChain.toolId`);
   }
-  await probeWellKnown(slug);
+  await probeWellKnown(slug, manifestTool);
   await probeRoute(slug, manifestTool);
 }
 
