@@ -115,8 +115,6 @@ function parseJsonSafe(text) {
 }
 
 function parseJsonOrBase64Json(text) {
-  const direct = parseJsonSafe(text);
-  if (direct) return direct;
   if (!text || typeof text !== "string") return null;
   try {
     const decoded = Buffer.from(text, "base64").toString("utf8");
@@ -124,6 +122,10 @@ function parseJsonOrBase64Json(text) {
   } catch {
     return null;
   }
+}
+
+function isRawJsonHeaderPayload(value) {
+  return typeof value === "string" && /^[\s]*[{[]/.test(value) && Boolean(parseJsonSafe(value));
 }
 
 function pickIntegrityField(raw, value, camel, headerName = camel) {
@@ -271,6 +273,9 @@ function paymentChallengeConsistency(headers, json) {
     ["x-402-payment-required", pickHeader(headers, "x-402-payment-required")],
   ].filter(([, value]) => value);
   const parsedHeaderPayloads = headerPayloads.map(([name, value]) => [name, parseJsonOrBase64Json(value)]);
+  const rawJsonHeaderNames = headerPayloads
+    .filter(([, value]) => isRawJsonHeaderPayload(value))
+    .map(([name]) => name);
   const fingerprints = parsedHeaderPayloads
     .map(([name, value]) => [name, canonicalPaymentRequirements(value)])
     .filter(([, fp]) => fp);
@@ -287,6 +292,7 @@ function paymentChallengeConsistency(headers, json) {
   const legacyMirrorPresent = headerNames.includes("x-payment-required") || headerNames.includes("x-402-payment-required");
   const versionHeader = pickHeader(headers, "x-402-version");
   const versionHeaderPresent = Boolean(versionHeader);
+  if (rawJsonHeaderNames.length > 0) mismatches.push("payment challenge header is raw JSON; expected base64 JSON");
   if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
   if (versionHeader != null && String(versionHeader).trim() !== "2") mismatches.push("x-402-version header is not 2");
   if (bodyFingerprint && uniqueFingerprints.size > 0 && !uniqueFingerprints.has(bodyFingerprint)) {
@@ -301,6 +307,7 @@ function paymentChallengeConsistency(headers, json) {
   return {
     primaryHeader: headerPayloads[0]?.[0] ?? null,
     headerNames,
+    rawJsonHeaderNames,
     headerMirrorCount: headerPayloads.length,
     primaryHeaderPresent,
     legacyMirrorPresent,
