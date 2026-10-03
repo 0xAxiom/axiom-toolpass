@@ -116,6 +116,21 @@ for (const lane of fs.readdirSync(TOOLS)) {
       }
     }
 
+    // Pricing-shape guard. Surface B production adapters currently implement
+    // fixed-price x402 quotes plus Tool Pass predicate/identity gates. Metered
+    // or `upto` pricing needs separate nonce, usage accounting, settlement, and
+    // manifest fields; do not let a descriptor imply it before the adapter and
+    // consumer docs have a first-use contract.
+    const unsupportedRoutePricing = [
+      /\b(?:pricingMode|priceMode|scheme|type)\s*:\s*["'](?:upto|metered|usage|usage-based|dynamic)["']/i,
+      /\b(?:metered|usageBased|usageMeter)\s*:\s*true\b/i,
+    ];
+    for (const pattern of unsupportedRoutePricing) {
+      if (pattern.test(src)) {
+        violations.push(`${lane}/${slug}/route.mjs: Surface B pricing descriptors are fixed-price-only until explicit metered/upto adapter support lands`);
+      }
+    }
+
     if (hasYaml) {
       const yaml = fs.readFileSync(yamlPath, "utf8");
       const yamlLane = yaml.match(/^lane:\s*["']?([^"'\s#]+)["']?/m)?.[1];
@@ -128,6 +143,10 @@ for (const lane of fs.readdirSync(TOOLS)) {
       }
       if (/^\s*network:\s*["']?base["']?\s*$/m.test(yaml)) {
         violations.push(`${lane}/${slug}/tool.yaml: x402 network metadata must use CAIP-2 eip155:8453, not legacy base`);
+      }
+      if (/^\s*(pricingMode|priceMode|scheme|type):\s*["']?(upto|metered|usage|usage-based|dynamic)["']?\s*$/im.test(yaml)
+        || /^\s*(metered|usageBased|usageMeter):\s*true\s*$/im.test(yaml)) {
+        violations.push(`${lane}/${slug}/tool.yaml: Surface B pricing metadata is fixed-price-only until explicit metered/upto adapter support lands`);
       }
     }
   }
@@ -187,6 +206,17 @@ for (const check of runtimeSentinelChecks) {
     if (!text.includes(phrase)) {
       violations.push(`${check.file}: missing runtime safety sentinel: ${JSON.stringify(phrase)}`);
     }
+  }
+}
+
+const liveMatrixPath = path.join(ROOT, "scripts", "verify-live-matrix.mjs");
+if (fs.existsSync(liveMatrixPath)) {
+  const liveMatrix = fs.readFileSync(liveMatrixPath, "utf8");
+  if (liveMatrix.includes("parseBase64JsonMaybe(primaryHeader) || parseJsonMaybe(primaryHeader)")
+    || liveMatrix.includes("parseBase64JsonMaybe(legacyHeader) || parseJsonMaybe(legacyHeader)")
+    || !liveMatrix.includes("payment-required header is raw JSON; expected base64 JSON")
+    || !liveMatrix.includes("x-payment-required header is raw JSON; expected base64 JSON")) {
+    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers and require base64 JSON");
   }
 }
 
@@ -390,6 +420,8 @@ if (fs.existsSync(readmePath)) {
     "signatureSchemes",
     "already anchored per-tool ERC-8257 manifests may preserve a legacy `authentication.header` example",
     "non-anchored discovery surfaces teach `payment-signature` without mutating registered manifest hashes",
+    "fixed-price-only until explicit `upto`/metered support lands",
+    "settlement amount is actual usage and must be <= the signed maximum",
   ];
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
     violations.push("README.md: x402 first-use docs must name header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
@@ -455,6 +487,15 @@ if (fs.existsSync(howToPath)) {
   if (!howTo.includes("payment-required") || !howTo.includes("x-payment-required") || !howTo.includes("x-402-version") || !howTo.includes("payment-signature") || !howTo.includes("header challenge first") || !howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes") || !howTo.includes("legacy `authentication.header` example") || !howTo.includes("aggregate `/api/manifest` first-use metadata")) {
     violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, EIP-3009 validAfter clock-skew handling, and the hash-stable per-tool manifest vs aggregate first-use metadata boundary");
   }
+  const howToFixedPriceSentinels = [
+    "fixed-price-only until explicit `upto`/metered support lands",
+    "single-use nonce",
+    "validAfter/deadline window",
+    "settlement amount is actual usage and must be <= the signed maximum",
+  ];
+  if (howToFixedPriceSentinels.some(sentinel => !howTo.includes(sentinel))) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: pricing guidance must keep Surface B fixed-price-only until explicit metered/upto nonce, timing, usage, and settlement semantics land");
+  }
   const howToAdviceBoundarySentinels = [
     "must not provide financial advice or trading recommendations",
     "buy, sell, hold, front-run, enter, exit, ape, or accumulate",
@@ -499,6 +540,16 @@ if (fs.existsSync(architecturePath)) {
   const architecture = fs.readFileSync(architecturePath, "utf8");
   if (!architecture.includes("managed wallet/provider") || !architecture.includes("maximum spend ceiling") || !architecture.includes("maxAmountRequired") || !architecture.includes("payTo") || !architecture.includes("resource") || !architecture.includes("response-integrity") || !architecture.includes("validAfter") || !architecture.includes("raw-private-key-shaped examples")) {
     violations.push("docs/ARCHITECTURE.md: payment architecture must preserve buyer custody boundaries, spend caps, requirement binding, response-integrity metadata, and validAfter handling");
+  }
+  const architectureFixedPriceSentinels = [
+    "fixed-price-only until explicit `upto`/metered support lands",
+    "single-use nonce",
+    "validAfter/deadline window",
+    "settlement amount is actual usage and must be <= the signed maximum",
+    "route descriptor or manifest must not advertise metered pricing",
+  ];
+  if (architectureFixedPriceSentinels.some(sentinel => !architecture.includes(sentinel))) {
+    violations.push("docs/ARCHITECTURE.md: payment architecture must preserve the fixed-price-only boundary until metered/upto usage, nonce, timing, and settlement semantics are implemented");
   }
   const architectureToolSdkParitySentinels = [
     "Tool SDK parity and usage reporting",
