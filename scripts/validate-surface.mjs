@@ -209,6 +209,17 @@ for (const check of runtimeSentinelChecks) {
   }
 }
 
+const liveMatrixPath = path.join(ROOT, "scripts", "verify-live-matrix.mjs");
+if (fs.existsSync(liveMatrixPath)) {
+  const liveMatrix = fs.readFileSync(liveMatrixPath, "utf8");
+  if (liveMatrix.includes("parseBase64JsonMaybe(primaryHeader) || parseJsonMaybe(primaryHeader)")
+    || liveMatrix.includes("parseBase64JsonMaybe(legacyHeader) || parseJsonMaybe(legacyHeader)")
+    || !liveMatrix.includes("payment-required header is raw JSON; expected base64 JSON")
+    || !liveMatrix.includes("x-payment-required header is raw JSON; expected base64 JSON")) {
+    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers and require base64 JSON");
+  }
+}
+
 const docDriftChecks = [
   {
     file: "surface.yaml",

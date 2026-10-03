@@ -223,10 +223,16 @@ function checkPaymentRequirement(slug, manifestTool, requirement, source) {
 function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
   const primaryHeader = header(response, "payment-required");
   const legacyHeader = header(response, "x-payment-required");
-  const headerEnvelope = parseBase64JsonMaybe(primaryHeader) || parseJsonMaybe(primaryHeader);
-  const legacyEnvelope = parseBase64JsonMaybe(legacyHeader) || parseJsonMaybe(legacyHeader);
+  const headerEnvelope = parseBase64JsonMaybe(primaryHeader);
+  const legacyEnvelope = parseBase64JsonMaybe(legacyHeader);
   const bodyEnvelope = parseJsonMaybe(responseText);
 
+  if (primaryHeader && parseJsonMaybe(primaryHeader)) {
+    fail(`${slug}: payment-required header is raw JSON; expected base64 JSON`);
+  }
+  if (legacyHeader && parseJsonMaybe(legacyHeader)) {
+    fail(`${slug}: x-payment-required header is raw JSON; expected base64 JSON`);
+  }
   if (primaryHeader && !headerEnvelope) {
     fail(`${slug}: payment-required header is not parseable base64 JSON`);
   }
