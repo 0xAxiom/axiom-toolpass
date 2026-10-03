@@ -96,6 +96,8 @@ Caller guardrail: parse the header challenge first, then set an explicit maximum
 
 Buyer-safety wording is part of the revenue surface. A Tool Pass endpoint can return risk scores, narrative labels, wallet evidence, or payment requirements, but it must not tell callers to buy, sell, hold, front-run, enter, exit, or otherwise trade. Use neutral verbs such as inspect, compare, retrieve, verify, or route for review; keep financial advice and trade execution outside the tool response and docs.
 
+Pricing boundary: Surface B is fixed-price-only until explicit `upto`/metered support lands. Do not add route descriptors, YAML metadata, aggregate catalog copy, or manifests that advertise usage-based pricing yet. A future metered lane needs a separate design for a single-use nonce, a validAfter/deadline window, recipient/resource binding, usage measurement, and settlement amount is actual usage and must be <= the signed maximum.
+
 ### 2. Tool Pass NFT bypass (SIWE holder auth)
 
 If you hold an AXIOM Tool Pass NFT, authenticate the holder/delegate identity with SIWE. The aggregate manifest exposes the exact header and pass contract at `firstUse.toolPass` and beside every eligible tool at `toolsBySlug.<slug>.access.toolPass`.
