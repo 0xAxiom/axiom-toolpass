@@ -68,6 +68,13 @@ function localTools() {
   return rows.filter((row) => row.deployable);
 }
 
+function describeFetchError(error, url) {
+  if (error?.name === "AbortError") {
+    return `${url} timed out after ${REQUEST_TIMEOUT_MS}ms`;
+  }
+  return `${url} fetch failed: ${error?.message || error}`;
+}
+
 async function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -81,6 +88,8 @@ async function fetchWithTimeout(url, options = {}) {
       },
       signal: controller.signal,
     });
+  } catch (error) {
+    throw new Error(describeFetchError(error, url));
   } finally {
     clearTimeout(timer);
   }
@@ -105,11 +114,17 @@ async function fetchJson(url) {
 }
 
 async function postJsonRpc(method, params = {}, id = 1) {
-  const response = await fetchWithTimeout(`${BASE_URL}/api/mcp`, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
-  });
+  let response;
+  try {
+    response = await fetchWithTimeout(`${BASE_URL}/api/mcp`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+    });
+  } catch (error) {
+    fail(`/api/mcp ${method} ${error.message}`);
+    return null;
+  }
   const text = await response.text();
   if (!response.ok) {
     fail(`/api/mcp ${method} returned ${response.status}: ${text.slice(0, 240)}`);
@@ -296,7 +311,13 @@ function checkChallengeHeaders(slug, manifestTool, response, responseText) {
 
 async function checkMcpSurface(manifest, localSlugs) {
   const cardUrl = `${BASE_URL}/.well-known/mcp.json`;
-  const card = await fetchJson(cardUrl);
+  let card;
+  try {
+    card = await fetchJson(cardUrl);
+  } catch (error) {
+    fail(`/.well-known/mcp.json ${error.message}`);
+    return;
+  }
   if (card.protocolVersion !== "2025-06-18" && card.schema_version !== "2025-06-18") {
     fail(`/.well-known/mcp.json protocolVersion/schema_version drifted: ${card.protocolVersion || card.schema_version}`);
   }
@@ -368,8 +389,15 @@ async function probeRoute(slug, manifestTool) {
     options.body = JSON.stringify(exampleBody(call));
   }
 
-  const response = await fetchWithTimeout(url, options);
-  const responseText = await readBoundedText(response);
+  let response;
+  let responseText;
+  try {
+    response = await fetchWithTimeout(url, options);
+    responseText = await readBoundedText(response);
+  } catch (error) {
+    fail(`${slug}: ${method} ${url} ${error.message}`);
+    return;
+  }
   routeRows.push({ slug, method, status: response.status });
   if (!statusIsRoutePresent(response.status)) {
     fail(`${slug}: ${method} ${url} returned ${response.status}: ${responseText.slice(0, 240)}`);
@@ -439,7 +467,13 @@ function checkWellKnownManifest(slug, manifestTool, manifest) {
 
 async function probeWellKnown(slug, manifestTool) {
   const url = `${BASE_URL}/.well-known/ai-tool/${slug}.json`;
-  const response = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
+  let response;
+  try {
+    response = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
+  } catch (error) {
+    fail(`${slug}: well-known manifest ${error.message}`);
+    return;
+  }
   if (!response.ok) {
     const text = await readBoundedText(response);
     fail(`${slug}: well-known manifest returned ${response.status}: ${text.slice(0, 240)}`);
@@ -455,7 +489,13 @@ async function probeWellKnown(slug, manifestTool) {
 }
 
 const locals = localTools();
-const manifest = await fetchJson(`${BASE_URL}/api/manifest`);
+let manifest;
+try {
+  manifest = await fetchJson(`${BASE_URL}/api/manifest`);
+} catch (error) {
+  fail(`/api/manifest ${error.message}`);
+  manifest = { toolsBySlug: {}, stats: {} };
+}
 const toolsBySlug = manifest.toolsBySlug || {};
 const localSlugs = new Set(locals.map((row) => row.slug));
 const manifestSlugs = new Set(Object.keys(toolsBySlug));
