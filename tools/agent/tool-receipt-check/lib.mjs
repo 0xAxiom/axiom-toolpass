@@ -23,11 +23,12 @@ const TOOL_REGISTRY = "0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1";
 const TOOL_PASS_COLLECTION = "0xfc9ce3990f85fa1a3a0ee51a710642396a6cad82";
 const CLAWBOTS_ORIGIN = "https://www.clawbots.org";
 const CLAWBOTS_WELL_KNOWN_PREFIX = `${CLAWBOTS_ORIGIN}/.well-known/ai-tool/`;
+const SLUG_PATTERN = /^[a-z0-9-]{3,80}$/;
 const MAX_MANIFEST_BYTES = 1_048_576;
 const MAX_PRICING_ENTRIES = 32;
 const MAX_ACCESS_REQUIREMENTS = 256;
-const MAX_SCHEMA_DEPTH = 12;
-const MAX_SCHEMA_NODES = 500;
+const MAX_SCHEMA_DEPTH = 16;
+const MAX_SCHEMA_NODES = 1024;
 const MAX_REGEX_PATTERN_LENGTH = 256;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
@@ -102,7 +103,7 @@ export async function assertSafeManifestHost(urlString) {
 
 function inferSlugFromManifestUrl(url) {
   const m = String(url || "").match(/\/\.well-known\/ai-tool\/([^/?#]+)\.json(?:[?#].*)?$/);
-  return m ? m[1] : null;
+  return m && SLUG_PATTERN.test(m[1]) ? m[1] : null;
 }
 
 function assertSafePublicHttpsUrl(urlString, label = "url") {
@@ -118,7 +119,9 @@ function manifestUrlCanonicality(urlString, slug = null) {
     if (url.search || url.hash || !url.pathname.endsWith(".json")) return false;
     if (url.origin === CLAWBOTS_ORIGIN) {
       if (!url.toString().startsWith(CLAWBOTS_WELL_KNOWN_PREFIX)) return false;
-      if (slug && url.pathname !== `/.well-known/ai-tool/${slug}.json`) return false;
+      const fileSlug = url.pathname.slice("/.well-known/ai-tool/".length, -".json".length);
+      if (!SLUG_PATTERN.test(fileSlug)) return false;
+      if (slug && (!SLUG_PATTERN.test(slug) || fileSlug !== slug)) return false;
     } else if (!url.pathname.includes("/.well-known/ai-tool/") && !url.pathname.endsWith("/ai-tool.json")) {
       return false;
     }
@@ -126,6 +129,14 @@ function manifestUrlCanonicality(urlString, slug = null) {
   } catch {
     return false;
   }
+}
+
+export function manifestUrlReceiptProblems({ manifestUrl, slug = null } = {}) {
+  const problems = [];
+  if (!manifestUrlCanonicality(manifestUrl, slug)) {
+    problems.push("manifest URL is not canonical for the requested slug");
+  }
+  return problems;
 }
 
 function manifestUrlForInput(input) {
@@ -312,6 +323,17 @@ function pickHeader(headers, name) {
 
 function creatorFromManifest(manifest) {
   return normalizeAddress(manifest?.creatorAddress || manifest?.creator || manifest?.creator_address);
+}
+
+export function creatorBindingProblems({ manifest, onChain } = {}) {
+  const problems = [];
+  const manifestCreator = creatorFromManifest(manifest);
+  if (!manifestCreator) problems.push("manifest has no creator address to compare against the ToolRegistry creator");
+  if (onChain && !manifestCreator) return problems;
+  if (onChain && manifestCreator && onChain.creator !== manifestCreator) {
+    problems.push("manifest creatorAddress differs from on-chain ToolRegistry creator");
+  }
+  return problems;
 }
 
 function isCanonicalBytes32(value) {
@@ -593,11 +615,11 @@ export async function checkToolReceipt(input = {}) {
   problems.push(...parserCeilingProblems);
   if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
   problems.push(...canonicalHexProblems({ manifestHash, onChain }));
+  problems.push(...manifestUrlReceiptProblems({ manifestUrl, slug }));
   problems.push(...endpointReceiptProblems({ endpoint, slug, manifestUrl }));
-  if (!manifestCreator) problems.push("manifest has no creator address to compare against the ToolRegistry creator");
+  problems.push(...creatorBindingProblems({ manifest, onChain }));
   if (toolId && !onChain) problems.push("toolId has no registry config");
   if (onChain && !metadataMatches) problems.push("on-chain metadataURI differs from checked manifest URL");
-  if (onChain && !creatorMatchesOnChain) problems.push("manifest creatorAddress differs from on-chain ToolRegistry creator");
   if (onChain && !hashMatchesOnChain) problems.push("live manifest hash differs from on-chain manifestHash");
   if (onChain && !toolPassCollectionConfigured) problems.push("Tool Pass collection is not configured on the access predicate");
   if (endpointProbe.attempted && !endpointLive) problems.push("endpoint probe failed or returned server error");

@@ -693,9 +693,9 @@ if (fs.existsSync(receiptCheckLibPath)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: x402 v2 endpoint-probe header parser missing ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["MAX_PRICING_ENTRIES", "MAX_ACCESS_REQUIREMENTS", "MAX_SCHEMA_DEPTH", "MAX_SCHEMA_NODES", "MAX_REGEX_PATTERN_LENGTH", "manifestParserCeilingProblems", "pricing.length exceeds", "access.requirements.length exceeds", "remote $ref disabled", "unsafe-regex pattern"]) {
+  for (const guard of ["MAX_PRICING_ENTRIES", "MAX_ACCESS_REQUIREMENTS", "MAX_SCHEMA_DEPTH = 16", "MAX_SCHEMA_NODES = 1024", "MAX_REGEX_PATTERN_LENGTH", "manifestParserCeilingProblems", "pricing.length exceeds", "access.requirements.length exceeds", "remote $ref disabled", "unsafe-regex pattern", "SLUG_PATTERN", "manifestUrlReceiptProblems", "manifest URL is not canonical for the requested slug", "creatorBindingProblems", "manifest creatorAddress differs from on-chain ToolRegistry creator"]) {
     if (!lib.includes(guard)) {
-      violations.push(`tools/agent/tool-receipt-check/lib.mjs: ERC-8257 parser ceiling guard missing ${JSON.stringify(guard)}`);
+      violations.push(`tools/agent/tool-receipt-check/lib.mjs: ERC-8257 parser ceiling / binding guard missing ${JSON.stringify(guard)}`);
     }
   }
 }
