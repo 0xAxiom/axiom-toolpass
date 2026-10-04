@@ -348,6 +348,7 @@ function normalizeRequirement(req) {
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
     resource: req.resource ?? null,
+    resourceProtocol: protocolFromResource(req.resource),
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -366,6 +367,15 @@ function hostnameFromResource(value) {
   if (value == null || value === "") return null;
   try {
     return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function protocolFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).protocol.toLowerCase();
   } catch {
     return null;
   }
@@ -477,6 +487,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   normalized.forEach((requirement, index) => {
     const amountUsdc = amountToUsdc(requirement.maxAmountRequired);
     const resourceHost = hostnameFromResource(requirement.resource);
+    const resourceProtocol = protocolFromResource(requirement.resource);
     let matches = true;
 
     if (maxUsdc != null && Number.isFinite(maxUsdc) && amountUsdc != null && amountUsdc > maxUsdc) {
@@ -501,6 +512,10 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     }
     if (expectedResourceHost && resourceHost !== expectedResourceHost) {
       failures.push(`requirement[${index}] resource host ${resourceHost || "<missing>"} does not match expected.resourceHost ${expectedResourceHost}`);
+      matches = false;
+    }
+    if (requirement.resource && resourceProtocol !== "https:") {
+      failures.push(`requirement[${index}] resource protocol ${resourceProtocol || "<missing>"} is not https:`);
       matches = false;
     }
     if (requirement.expired === true || requirement.notYetValid === true || requirement.invalidTimingWindow === true) {
@@ -669,9 +684,11 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
   const requirementResourceHosts = [...new Set(normalized.map(r => hostnameFromResource(r.resource)).filter(Boolean))];
+  const requirementResourceProtocols = [...new Set(normalized.map(r => protocolFromResource(r.resource)).filter(Boolean))];
   const resourceHostMismatches = requirementResourceHosts.filter(host => host !== url.hostname.toLowerCase());
   const missingResourceBindings = normalized.filter(r => !r.resource).length;
   const unparsableResourceBindings = normalized.filter(r => r.resource && hostnameFromResource(r.resource) == null).length;
+  const insecureResourceBindings = normalized.filter(r => r.resource && protocolFromResource(r.resource) !== "https:").length;
   const requirementFingerprints = normalized.map(fingerprintRequirement);
   const requirementHashesSha256 = normalized.map(hashRequirement);
   const callerChecks = evaluateCallerExpectations(expected, normalized, url);
@@ -681,6 +698,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (normalized.some(r => !r.payTo)) warnings.push("one or more payment requirements omit payTo recipient");
   if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
   if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
+  if (insecureResourceBindings > 0) warnings.push("one or more payment requirement resource bindings are not HTTPS; do not invoke a signer for non-HTTPS resources");
   if (requirementResourceHosts.length > 1) warnings.push("multiple payment requirement resource hosts present; caller must bind one explicit endpoint host before signing");
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
@@ -734,9 +752,11 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       challengeConsistency,
       probedResourceHost: url.hostname.toLowerCase(),
       requirementResourceHosts,
+      requirementResourceProtocols,
       resourceHostMismatches,
       missingResourceBindings,
       unparsableResourceBindings,
+      insecureResourceBindings,
       invalidTimingWindowCount: normalized.filter(r => r.invalidTimingWindow === true).length,
       requirementFingerprints,
       requirementHashesSha256,

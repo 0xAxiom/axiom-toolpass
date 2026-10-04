@@ -218,6 +218,12 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("x-payment-required header is raw JSON; expected base64 JSON")) {
     violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers and require base64 JSON");
   }
+  if (!liveMatrix.includes("describeFetchError")
+    || !liveMatrix.includes("timed out after ${REQUEST_TIMEOUT_MS}ms")
+    || !liveMatrix.includes("well-known manifest ${error.message}")
+    || !liveMatrix.includes("/api/mcp ${method} ${error.message}")) {
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must convert timeout/fetch aborts into scoped failures instead of uncaught process crashes");
+  }
 }
 
 const docDriftChecks = [
