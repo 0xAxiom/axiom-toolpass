@@ -250,7 +250,7 @@ const docDriftChecks = [
       "x-402-version",
       "eip155:8453",
       "payment-signature",
-      "maxAmountRequired/payTo/resource binding",
+      "maxAmountRequired/asset/payTo/resource binding",
       "toolpass_contract",
       "Authorization: SIWE",
       "custody_contract",
