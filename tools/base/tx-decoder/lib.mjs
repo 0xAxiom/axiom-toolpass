@@ -208,7 +208,10 @@ export async function decodeTx(hash) {
       bsFetch(`/transactions/${hash}/token-transfers`).catch(() => null),
     ]);
   } catch (err) {
-    if (err?.status >= 500 || err?.name === "TimeoutError" || err?.name === "AbortError") {
+    // Blockscout sometimes rate-limits/denies transaction detail requests (403)
+    // while Base RPC remains healthy. This free first-use endpoint should degrade
+    // to the RPC decoder for any transient/non-not-found Blockscout failure.
+    if (err?.status !== 404) {
       const fallback = await decodeTxViaRpc(hash);
       if (fallback) {
         cache.set(key, { data: fallback, ts: Date.now() });
