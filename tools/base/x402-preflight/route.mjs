@@ -16,6 +16,7 @@ const expectedZod = z.object({
   payTo: z.string().trim().regex(/^0x[0-9a-fA-F]{40}$/).optional(),
   resource: z.string().trim().url().max(500).optional(),
   resourceHost: z.string().trim().max(255).optional(),
+  resourcePath: z.string().trim().max(500).optional(),
 }).strict().default({});
 
 const inputsZod = z.object({
@@ -31,7 +32,7 @@ export const tool = {
   version: "1.0.0",
   displayName: "x402 Preflight",
   description:
-    "Preflight a public HTTPS endpoint before spending. Probes with GET or POST, detects 402/x402 payment requirements, summarizes networks, schemes, payTo recipients, USDC price hints, retryability, Tool Pass auth clues, latency, and evidence, then compares optional caller expectations (maxUsdc, network, payTo, resource/resourceHost) before any signer is invoked. Blocks localhost/private/IP-literal targets to avoid SSRF. Built for agents deciding whether and how to pay a Base x402 endpoint.",
+    "Preflight a public HTTPS endpoint before spending. Probes with GET or POST, detects 402/x402 payment requirements, summarizes networks, schemes, payTo recipients, USDC price hints, retryability, Tool Pass auth clues, latency, and evidence, then compares caller expectations (maxUsdc, network, payTo, resource/resourceHost/resourcePath) before any signer is invoked. Blocks localhost/private/IP-literal targets to avoid SSRF. Built for agents deciding whether and how to pay a Base x402 endpoint.",
   category: "base",
   owner: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   tags: ["x402", "base", "payment", "preflight", "agent", "safety"],
@@ -65,13 +66,14 @@ export const tool = {
       expected: {
         type: "object",
         default: {},
-        description: "Optional caller-side expectations to check before any signer is invoked. The tool compares live x402 requirements against maxUsdc, network, payTo, resource, and/or resourceHost and returns callerChecks.mayInvokeSigner.",
+        description: "Caller-side expectations to check before any signer is invoked. The tool compares live x402 requirements against maxUsdc, network, payTo, resource, resourceHost, and resourcePath and returns callerChecks.mayInvokeSigner.",
         properties: {
           maxUsdc: { type: "number", minimum: 0, description: "Maximum acceptable USDC cost in decimal units." },
           network: { type: "string", description: "Expected network such as eip155:8453, base, or 8453." },
           payTo: { type: "string", description: "Expected recipient wallet address." },
           resource: { type: "string", description: "Expected exact x402 resource URL." },
           resourceHost: { type: "string", description: "Expected resource host when exact resource is not known." },
+          resourcePath: { type: "string", description: "Expected resource path plus query when exact resource URL is not known." },
         },
         additionalProperties: false,
       },
@@ -130,6 +132,7 @@ export const tool = {
               payTo: { type: ["string", "null"] },
               resource: { type: ["string", "null"] },
               resourceHost: { type: ["string", "null"] },
+              resourcePath: { type: ["string", "null"] },
             },
           },
           matchingRequirementIndexes: { type: "array", items: { type: "integer" } },
