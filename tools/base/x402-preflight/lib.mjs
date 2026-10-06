@@ -372,6 +372,16 @@ function hostnameFromResource(value) {
   }
 }
 
+function pathFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    const url = new URL(String(value));
+    return `${url.pathname || "/"}${url.search || ""}`;
+  } catch {
+    return null;
+  }
+}
+
 function protocolFromResource(value) {
   if (value == null || value === "") return null;
   try {
@@ -459,6 +469,17 @@ function normalizeExpectedResourceHost(value) {
   }
 }
 
+function normalizeExpectedResourcePath(value) {
+  if (value == null || value === "") return null;
+  const raw = String(value).trim();
+  try {
+    const url = new URL(raw.includes("://") ? raw : `https://example.invalid${raw.startsWith("/") ? raw : `/${raw}`}`);
+    return `${url.pathname || "/"}${url.search || ""}`;
+  } catch {
+    return raw;
+  }
+}
+
 function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   const maxUsdc = expected.maxUsdc == null ? null : Number(expected.maxUsdc);
   const expectedNetwork = normalizeNetwork(expected.network ?? null);
@@ -466,6 +487,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   const expectedResource = normalizeExpectedResource(expected.resource);
   const callerExpectedResourceHost = normalizeExpectedResourceHost(expected.resourceHost ?? hostnameFromResource(expected.resource));
   const expectedResourceHost = normalizeExpectedResourceHost(callerExpectedResourceHost ?? probedUrl.hostname);
+  const expectedResourcePath = normalizeExpectedResourcePath(expected.resourcePath ?? (expected.resource ? pathFromResource(expected.resource) : `${probedUrl.pathname || "/"}${probedUrl.search || ""}`));
   const failures = [];
   const warnings = [];
   const matchingRequirementIndexes = [];
@@ -475,11 +497,18 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     expected.payTo == null || expected.payTo === "" ? null : "payTo",
     expected.resource == null || expected.resource === "" ? null : "resource",
     expected.resourceHost == null || expected.resourceHost === "" ? null : "resourceHost",
+    expected.resourcePath == null || expected.resourcePath === "" ? null : "resourcePath",
   ].filter(Boolean);
 
   if (expected.maxUsdc != null && (!Number.isFinite(maxUsdc) || maxUsdc < 0)) {
     failures.push("expected.maxUsdc must be a non-negative number");
   }
+  if (maxUsdc == null || !Number.isFinite(maxUsdc)) {
+    warnings.push("expected.maxUsdc is required before any signer path is allowed");
+  }
+  if (!expectedPayTo) warnings.push("expected.payTo is required before any signer path is allowed");
+  if (!expectedResourceHost) warnings.push("expected.resourceHost or expected.resource is required before any signer path is allowed");
+  if (!expectedResourcePath) warnings.push("expected.resourcePath or expected.resource is required before any signer path is allowed");
   if (explicitExpectationKeys.length === 0) {
     warnings.push("caller supplied no explicit signer expectations; do not invoke signer until maxUsdc plus payTo/resource/network expectations are approved");
   }
@@ -487,6 +516,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   normalized.forEach((requirement, index) => {
     const amountUsdc = amountToUsdc(requirement.maxAmountRequired);
     const resourceHost = hostnameFromResource(requirement.resource);
+    const resourcePath = pathFromResource(requirement.resource);
     const resourceProtocol = protocolFromResource(requirement.resource);
     let matches = true;
 
@@ -514,6 +544,10 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
       failures.push(`requirement[${index}] resource host ${resourceHost || "<missing>"} does not match expected.resourceHost ${expectedResourceHost}`);
       matches = false;
     }
+    if (expectedResourcePath && resourcePath !== expectedResourcePath) {
+      failures.push(`requirement[${index}] resource path ${resourcePath || "<missing>"} does not match expected.resourcePath ${expectedResourcePath}`);
+      matches = false;
+    }
     if (requirement.resource && resourceProtocol !== "https:") {
       failures.push(`requirement[${index}] resource protocol ${resourceProtocol || "<missing>"} is not https:`);
       matches = false;
@@ -539,6 +573,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
       payTo: expectedPayTo,
       resource: expectedResource,
       resourceHost: expectedResourceHost,
+      resourcePath: expectedResourcePath,
     },
     matchingRequirementIndexes,
     failures,
@@ -684,6 +719,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
   const requirementResourceHosts = [...new Set(normalized.map(r => hostnameFromResource(r.resource)).filter(Boolean))];
+  const requirementResourcePaths = [...new Set(normalized.map(r => pathFromResource(r.resource)).filter(Boolean))];
   const requirementResourceProtocols = [...new Set(normalized.map(r => protocolFromResource(r.resource)).filter(Boolean))];
   const resourceHostMismatches = requirementResourceHosts.filter(host => host !== url.hostname.toLowerCase());
   const missingResourceBindings = normalized.filter(r => !r.resource).length;
@@ -700,6 +736,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
   if (insecureResourceBindings > 0) warnings.push("one or more payment requirement resource bindings are not HTTPS; do not invoke a signer for non-HTTPS resources");
   if (requirementResourceHosts.length > 1) warnings.push("multiple payment requirement resource hosts present; caller must bind one explicit endpoint host before signing");
+  if (requirementResourcePaths.length > 1) warnings.push("multiple payment requirement resource paths present; caller must bind one explicit endpoint path before signing");
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
   if (normalized.some(r => r.expiresAt != null && r.expiresAtMs == null)) warnings.push("one or more payment requirement expiry values could not be parsed");
   if (normalized.some(r => r.notYetValid === true)) warnings.push("one or more payment requirements are not valid yet");
@@ -752,6 +789,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       challengeConsistency,
       probedResourceHost: url.hostname.toLowerCase(),
       requirementResourceHosts,
+      requirementResourcePaths,
       requirementResourceProtocols,
       resourceHostMismatches,
       missingResourceBindings,
