@@ -272,9 +272,25 @@ function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
   if (headerEnvelope?.x402Version !== 2 && headerEnvelope?.version !== 2) {
     fail(`${slug}: payment-required header x402Version/version is not 2`);
   }
+  if (bodyAccepts.length && headerAccepts.length && bodyAccepts.length !== headerAccepts.length) {
+    fail(`${slug}: 402 body accepts length ${bodyAccepts.length} does not match payment-required header accepts length ${headerAccepts.length}`);
+  }
 
-  checkPaymentRequirement(slug, manifestTool, bodyAccepts[0], "402 body");
-  checkPaymentRequirement(slug, manifestTool, headerAccepts[0], "payment-required header");
+  for (const [index, requirement] of bodyAccepts.entries()) {
+    checkPaymentRequirement(slug, manifestTool, requirement, `402 body accepts[${index}]`);
+  }
+  for (const [index, requirement] of headerAccepts.entries()) {
+    checkPaymentRequirement(slug, manifestTool, requirement, `payment-required header accepts[${index}]`);
+    const bodyRequirement = bodyAccepts[index];
+    if (!bodyRequirement) continue;
+    for (const field of ["scheme", "network", "maxAmountRequired", "resource", "asset", "payTo"]) {
+      const headerValue = field === "payTo" || field === "asset" ? normalizeAddress(requirement[field]) : normalizeAmount(requirement[field]);
+      const bodyValue = field === "payTo" || field === "asset" ? normalizeAddress(bodyRequirement[field]) : normalizeAmount(bodyRequirement[field]);
+      if (headerValue !== bodyValue) {
+        fail(`${slug}: 402 body accepts[${index}].${field} ${bodyRequirement[field]} does not match payment-required header ${requirement[field]}`);
+      }
+    }
+  }
 }
 
 function checkChallengeHeaders(slug, manifestTool, response, responseText) {

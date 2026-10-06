@@ -215,8 +215,10 @@ if (fs.existsSync(liveMatrixPath)) {
   if (liveMatrix.includes("parseBase64JsonMaybe(primaryHeader) || parseJsonMaybe(primaryHeader)")
     || liveMatrix.includes("parseBase64JsonMaybe(legacyHeader) || parseJsonMaybe(legacyHeader)")
     || !liveMatrix.includes("payment-required header is raw JSON; expected base64 JSON")
-    || !liveMatrix.includes("x-payment-required header is raw JSON; expected base64 JSON")) {
-    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers and require base64 JSON");
+    || !liveMatrix.includes("x-payment-required header is raw JSON; expected base64 JSON")
+    || !liveMatrix.includes("does not match payment-required header accepts length")
+    || !liveMatrix.includes("402 body accepts[${index}].${field}")) {
+    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, and compare every body/header accept entry");
   }
   if (!liveMatrix.includes("describeFetchError")
     || !liveMatrix.includes("timed out after ${REQUEST_TIMEOUT_MS}ms")
