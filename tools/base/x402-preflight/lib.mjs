@@ -116,9 +116,23 @@ function parseJsonSafe(text) {
 
 function parseJsonOrBase64Json(text) {
   if (!text || typeof text !== "string") return null;
+  const trimmed = text.trim();
+  const dataUrlMatch = trimmed.match(/^data:[^,]*;base64,(.+)$/i);
+  const candidates = [dataUrlMatch?.[1], trimmed].filter(Boolean);
+  for (const candidate of candidates) {
+    try {
+      const decoded = Buffer.from(candidate, "base64").toString("utf8");
+      const parsed = parseJsonSafe(decoded);
+      if (parsed) return parsed;
+    } catch {}
+    try {
+      const decoded = Buffer.from(candidate, "base64url").toString("utf8");
+      const parsed = parseJsonSafe(decoded);
+      if (parsed) return parsed;
+    } catch {}
+  }
   try {
-    const decoded = Buffer.from(text, "base64").toString("utf8");
-    return parseJsonSafe(decoded);
+    return parseJsonSafe(trimmed);
   } catch {
     return null;
   }

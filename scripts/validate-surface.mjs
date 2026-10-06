@@ -220,6 +220,7 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("402 body accepts[${index}].${field}")
     || !liveMatrix.includes("normalizePaymentAsset")
     || !liveMatrix.includes("x402 || identityProof")
+    || !liveMatrix.includes("x402/identity route missing x-402-version: 2 header")
     || !liveMatrix.includes("does not match manifest/Base USDC")) {
     violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, and bind priced plus zero-value identity-proof assets to Base USDC");
   }
