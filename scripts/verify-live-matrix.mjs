@@ -183,6 +183,12 @@ function normalizeAddress(value) {
   return typeof value === "string" ? value.toLowerCase() : value;
 }
 
+function normalizePaymentAsset(value) {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : value;
+  if (normalized === "usdc") return BASE_USDC;
+  return normalized;
+}
+
 function normalizeAmount(value) {
   return value == null ? null : String(value);
 }
@@ -211,6 +217,7 @@ function checkPaymentRequirement(slug, manifestTool, requirement, source) {
   const expectedNetwork = x402?.network ?? identityProof?.network ?? "eip155:8453";
   const expectedResource = x402?.resource ?? identityProof?.resource ?? `${BASE_URL}/api/tools/${slug}`;
   const expectedPayTo = normalizeAddress(x402?.payTo ?? x402?.recipient ?? identityProof?.payTo);
+  const expectedAsset = normalizePaymentAsset(x402?.asset ?? identityProof?.asset ?? BASE_USDC);
 
   if (requirement.scheme && requirement.scheme !== "exact") {
     fail(`${slug}: ${source} scheme ${requirement.scheme} is not exact`);
@@ -227,8 +234,8 @@ function checkPaymentRequirement(slug, manifestTool, requirement, source) {
   if (expectedPayTo && normalizeAddress(requirement.payTo) !== expectedPayTo) {
     fail(`${slug}: ${source} payTo ${requirement.payTo} does not match manifest ${expectedPayTo}`);
   }
-  if (x402 && normalizeAddress(requirement.asset) !== BASE_USDC) {
-    fail(`${slug}: ${source} asset ${requirement.asset} is not Base USDC ${BASE_USDC}`);
+  if ((x402 || identityProof) && normalizePaymentAsset(requirement.asset) !== expectedAsset) {
+    fail(`${slug}: ${source} asset ${requirement.asset} does not match manifest/Base USDC ${expectedAsset}`);
   }
   if (identityProof && normalizeAmount(requirement.maxAmountRequired) !== "0") {
     fail(`${slug}: ${source} identity proof must be zero-value, got ${requirement.maxAmountRequired}`);
