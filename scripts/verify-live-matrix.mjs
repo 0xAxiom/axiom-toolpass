@@ -316,8 +316,8 @@ function checkChallengeHeaders(slug, manifestTool, response, responseText) {
     fail(`${slug}: missing payment-required/x-payment-required challenge header on unauthenticated ${response.status}`);
   }
 
-  if (access.x402 && header(response, "x-402-version") !== "2") {
-    fail(`${slug}: paid route missing x-402-version: 2 header`);
+  if ((access.x402 || access.identityProof) && header(response, "x-402-version") !== "2") {
+    fail(`${slug}: x402/identity route missing x-402-version: 2 header`);
   }
 
   if (access.x402) {
