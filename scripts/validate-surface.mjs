@@ -210,6 +210,7 @@ const runtimeSentinelChecks = [
       "payment challenge payload versions disagree",
       "validAfter greater than or equal to expiresAt",
       "chainId ?? req.chain_id",
+      "Number.parseInt(s, 16)",
       "payloadVersions",
     ],
   },
@@ -720,7 +721,7 @@ if (fs.existsSync(preflightLibPath)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: DNS-aware private-host guard missing ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["payment-required", "parseJsonOrBase64Json", "findResponseIntegrityMetadata", "responseIntegrity", "signature-input", "content-digest", "web-bot-auth", "agent-browser-auth", "missingProofFields", "validAfter", "notYetValid", "payment requirements are not valid yet", "header-native payment-required challenge", "legacy x-payment-required mirror", "x-402-version header", "x-402-version header is not 2", "hostnameFromResource", "resourceHostMismatches", "payment requirement resource hosts differ from the probed endpoint host", "missingResourceBindings", "payment requirements omit resource binding", "payment requirements omit network", "payment requirements omit payment asset", "payment requirements omit payTo recipient", "requirementHashesSha256", "requirementFingerprintAlgorithm", "MAX_BODY_BYTES", "readBodyWithCap", "bodyTruncated", "response body exceeded safe preflight read cap", "MAX_TIMEOUT_MS", "normalizeProbeMethod", "unsupported_method", "invalid_timeout", "evaluateCallerExpectations", "mayInvokeSigner", "do_not_invoke_signer_until_verdict_changes", "expected.maxUsdc", "matchingRequirementIndexes", "explicitExpectationKeys", "caller supplied no explicit signer expectations", "do not invoke signer until maxUsdc plus payTo/resource/network expectations are approved"]) {
+  for (const guard of ["payment-required", "parseJsonOrBase64Json", "findResponseIntegrityMetadata", "responseIntegrity", "signature-input", "content-digest", "web-bot-auth", "agent-browser-auth", "missingProofFields", "validAfter", "notYetValid", "payment requirements are not valid yet", "header-native payment-required challenge", "legacy x-payment-required mirror", "x-402-version header", "x-402-version header is not 2", "hostnameFromResource", "resourceHostMismatches", "payment requirement resource hosts differ from the probed endpoint host", "missingResourceBindings", "payment requirements omit resource binding", "payment requirements omit network", "payment requirements omit payment asset", "payment requirements omit payTo recipient", "unsupported scheme", "only exact x402 requirements are safe before signing", "requirementHashesSha256", "requirementFingerprintAlgorithm", "MAX_BODY_BYTES", "readBodyWithCap", "bodyTruncated", "response body exceeded safe preflight read cap", "MAX_TIMEOUT_MS", "normalizeProbeMethod", "unsupported_method", "invalid_timeout", "evaluateCallerExpectations", "mayInvokeSigner", "do_not_invoke_signer_until_verdict_changes", "expected.maxUsdc", "matchingRequirementIndexes", "explicitExpectationKeys", "caller supplied no explicit signer expectations", "do not invoke signer until maxUsdc plus payTo/resource/network expectations are approved"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: x402 v2/response-integrity preflight preservation missing ${JSON.stringify(guard)}`);
     }
