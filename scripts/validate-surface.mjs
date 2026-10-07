@@ -252,6 +252,7 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("payment-required header is raw JSON; expected base64 JSON")
     || !liveMatrix.includes("x-payment-required header is raw JSON; expected base64 JSON")
     || !liveMatrix.includes("does not match payment-required header accepts length")
+    || !liveMatrix.includes("x-payment-required header accepts[${index}].${field}")
     || !liveMatrix.includes("402 body accepts[${index}].${field}")
     || !liveMatrix.includes("normalizePaymentAsset")
     || !liveMatrix.includes("x402 || identityProof")
