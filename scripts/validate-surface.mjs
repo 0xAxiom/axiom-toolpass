@@ -210,6 +210,7 @@ const runtimeSentinelChecks = [
       "payment challenge payload versions disagree",
       "validAfter greater than or equal to expiresAt",
       "chainId ?? req.chain_id",
+      "Number.parseInt(s, 16)",
       "payloadVersions",
     ],
   },

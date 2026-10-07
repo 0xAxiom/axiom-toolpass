@@ -160,6 +160,7 @@ function normalizeNetwork(value) {
   if (value == null || value === "") return null;
   const s = String(value).trim().toLowerCase();
   if (BASE_NETWORK_ALIASES.has(s)) return "eip155:8453";
+  if (/^0x[0-9a-f]+$/.test(s)) return `eip155:${Number.parseInt(s, 16)}`;
   if (/^\d+$/.test(s)) return `eip155:${s}`;
   return s;
 }
