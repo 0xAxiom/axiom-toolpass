@@ -14,6 +14,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -22,6 +23,36 @@ const TOOLS = path.join(ROOT, "tools");
 const violations = [];
 const seenSlugs = new Map(); // slug → lane
 const laneCounts = new Map(); // lane → deployable tool dirs
+const checkedSyntaxFiles = new Set();
+
+function relative(filePath) {
+  return path.relative(ROOT, filePath);
+}
+
+function checkNodeSyntax(filePath) {
+  if (checkedSyntaxFiles.has(filePath)) return;
+  checkedSyntaxFiles.add(filePath);
+  const result = spawnSync(process.execPath, ["--check", filePath], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024,
+  });
+  if (result.status !== 0) {
+    const detail = (result.stderr || result.stdout || "syntax check failed").trim().split("\n").slice(0, 6).join("\n");
+    violations.push(`${relative(filePath)}: node --check failed:\n${detail}`);
+  }
+}
+
+function* walkMjsFiles(dirPath) {
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const entryPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      yield* walkMjsFiles(entryPath);
+    } else if (entry.isFile() && entry.name.endsWith(".mjs")) {
+      yield entryPath;
+    }
+  }
+}
 
 // Read declared lanes from surface.yaml (simple line parse — avoid yaml dep)
 const surfaceYaml = fs.readFileSync(path.join(ROOT, "surface.yaml"), "utf8");
@@ -74,6 +105,10 @@ for (const lane of fs.readdirSync(TOOLS)) {
     if (!hasRoute) {
       violations.push(`${lane}/${slug}: missing route.mjs`);
       continue;
+    }
+
+    for (const mjsPath of walkMjsFiles(slugPath)) {
+      checkNodeSyntax(mjsPath);
     }
 
     // Check route.mjs for `export ... tool` (covers `export const tool` and
