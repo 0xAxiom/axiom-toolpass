@@ -534,6 +534,11 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     const resourceProtocol = protocolFromResource(requirement.resource);
     let matches = true;
 
+    if (requirement.scheme && requirement.scheme !== "exact") {
+      failures.push(`requirement[${index}] scheme ${requirement.scheme} is unsupported; only exact x402 requirements are safe before signing`);
+      matches = false;
+    }
+
     if (maxUsdc != null && Number.isFinite(maxUsdc) && amountUsdc != null && amountUsdc > maxUsdc) {
       failures.push(`requirement[${index}] amount ${amountUsdc} USDC exceeds expected.maxUsdc ${maxUsdc}`);
       matches = false;
@@ -743,6 +748,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const requirementHashesSha256 = normalized.map(hashRequirement);
   const callerChecks = evaluateCallerExpectations(expected, normalized, url);
   const warnings = [];
+  if (normalized.some(r => r.scheme && r.scheme !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
   if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
   if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset");
   if (normalized.some(r => !r.payTo)) warnings.push("one or more payment requirements omit payTo recipient");
