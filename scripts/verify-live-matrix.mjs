@@ -267,6 +267,7 @@ function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
 
   const bodyAccepts = pickAccepts(bodyEnvelope);
   const headerAccepts = pickAccepts(headerEnvelope);
+  const legacyAccepts = pickAccepts(legacyEnvelope);
   if (!bodyAccepts.length) {
     fail(`${slug}: 402 body missing accepts/paymentRequirements array`);
   }
@@ -282,19 +283,33 @@ function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
   if (bodyAccepts.length && headerAccepts.length && bodyAccepts.length !== headerAccepts.length) {
     fail(`${slug}: 402 body accepts length ${bodyAccepts.length} does not match payment-required header accepts length ${headerAccepts.length}`);
   }
+  if (legacyAccepts.length && headerAccepts.length && legacyAccepts.length !== headerAccepts.length) {
+    fail(`${slug}: x-payment-required header accepts length ${legacyAccepts.length} does not match payment-required header accepts length ${headerAccepts.length}`);
+  }
 
   for (const [index, requirement] of bodyAccepts.entries()) {
     checkPaymentRequirement(slug, manifestTool, requirement, `402 body accepts[${index}]`);
   }
+  for (const [index, requirement] of legacyAccepts.entries()) {
+    checkPaymentRequirement(slug, manifestTool, requirement, `x-payment-required header accepts[${index}]`);
+  }
   for (const [index, requirement] of headerAccepts.entries()) {
     checkPaymentRequirement(slug, manifestTool, requirement, `payment-required header accepts[${index}]`);
     const bodyRequirement = bodyAccepts[index];
-    if (!bodyRequirement) continue;
+    const legacyRequirement = legacyAccepts[index];
     for (const field of ["scheme", "network", "maxAmountRequired", "resource", "asset", "payTo"]) {
       const headerValue = field === "payTo" || field === "asset" ? normalizeAddress(requirement[field]) : normalizeAmount(requirement[field]);
-      const bodyValue = field === "payTo" || field === "asset" ? normalizeAddress(bodyRequirement[field]) : normalizeAmount(bodyRequirement[field]);
-      if (headerValue !== bodyValue) {
-        fail(`${slug}: 402 body accepts[${index}].${field} ${bodyRequirement[field]} does not match payment-required header ${requirement[field]}`);
+      if (bodyRequirement) {
+        const bodyValue = field === "payTo" || field === "asset" ? normalizeAddress(bodyRequirement[field]) : normalizeAmount(bodyRequirement[field]);
+        if (headerValue !== bodyValue) {
+          fail(`${slug}: 402 body accepts[${index}].${field} ${bodyRequirement[field]} does not match payment-required header ${requirement[field]}`);
+        }
+      }
+      if (legacyRequirement) {
+        const legacyValue = field === "payTo" || field === "asset" ? normalizeAddress(legacyRequirement[field]) : normalizeAmount(legacyRequirement[field]);
+        if (headerValue !== legacyValue) {
+          fail(`${slug}: x-payment-required header accepts[${index}].${field} ${legacyRequirement[field]} does not match payment-required header ${requirement[field]}`);
+        }
       }
     }
   }
