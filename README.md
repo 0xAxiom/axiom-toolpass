@@ -164,6 +164,8 @@ Tool SDK clients may let a caller type a friendly `--tool-ref`, but the server-s
 
 Pass-only predicateGate flows are zero-value identity proofs. They return `maxAmountRequired: "0"` on `eip155:8453` so a client can prove Tool Pass eligibility without pretending a paid settlement happened. Priced x402 flows must still settle/report the payment before premium data returns. Both paths are adapter-owned side effects, and the adapter must await verification, settlement/reporting, and Tool Pass usage receipts before response exit.
 
+Failure is part of the parity contract. A `settlement-failed` or `reporting-failed` result must not be hidden behind a handler success response, because the buyer and registry auditor need to know whether the paid call actually completed its economic side effects. A pass-only `predicate-identity` receipt is also not a settlement receipt: it proves holder eligibility and zero-value identity authorization, while priced routes prove paid settlement plus reporting. Keep those receipt kinds distinct in logs, SDK adapters, and any future Tool SDK reporting bridge.
+
 Replay protection also belongs to the adapter boundary. A local in-memory replayGuard is only a per-instance stopgap in serverless; production parity needs a shared-store replayGuard if a settlement/reporting path depends on nonce or authorization single-use semantics across instances.
 
 ### Streaming status

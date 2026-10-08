@@ -335,6 +335,70 @@ function paymentChallengeConsistency(headers, json) {
   };
 }
 
+function evaluateX402V2Protocol({ status, json, headers, requirements, normalized, challengeConsistency }) {
+  const failures = [];
+  const warnings = [];
+  const versionHeader = pickHeader(headers, "x-402-version");
+  const payloadVersion = challengeVersionFromPayload(json);
+  const accepts = Array.isArray(json?.accepts) ? json.accepts : null;
+
+  if (status !== 402) warnings.push("response status is not 402; strict x402 payment negotiation may not apply");
+  if (!challengeConsistency.primaryHeaderPresent) failures.push("missing payment-required header");
+  if (!challengeConsistency.legacyMirrorPresent) warnings.push("missing x-payment-required legacy mirror");
+  if (versionHeader == null) failures.push("missing x-402-version header");
+  else if (String(versionHeader).trim() !== "2") failures.push("x-402-version header is not 2");
+  if (payloadVersion == null) failures.push("body is missing top-level x402Version");
+  else if (Number(payloadVersion) !== 2) failures.push("body top-level x402Version is not 2");
+  if (!Array.isArray(accepts) || accepts.length === 0) failures.push("body is missing non-empty accepts[]");
+  if (!Array.isArray(requirements) || requirements.length === 0) failures.push("no payment requirements parsed from header/body");
+  if (!challengeConsistency.consistent) failures.push(...challengeConsistency.mismatches.map(m => `challenge consistency: ${m}`));
+
+  normalized.forEach((req, index) => {
+    if (req.scheme !== "exact") failures.push(`accepts[${index}].scheme is not exact`);
+    if (!req.network || !/^eip155:\d+$/.test(req.network)) failures.push(`accepts[${index}].network is not CAIP-2 eip155:<id>`);
+    if (!req.asset || !/^0x[0-9a-fA-F]{40}$/.test(String(req.asset))) failures.push(`accepts[${index}].asset is not an EVM address`);
+    if (!req.payTo || !/^0x[0-9a-fA-F]{40}$/.test(String(req.payTo))) failures.push(`accepts[${index}].payTo is not an EVM address`);
+    if (!req.maxAmountRequired || /^\d+$/.test(String(req.maxAmountRequired)) === false) failures.push(`accepts[${index}].maxAmountRequired is not an atomic integer string`);
+    if (!req.resource || protocolFromResource(req.resource) !== "https:") failures.push(`accepts[${index}].resource is not an HTTPS URL`);
+    if (req.expired === true) failures.push(`accepts[${index}] is expired`);
+    if (req.notYetValid === true) failures.push(`accepts[${index}] is not valid yet`);
+    if (req.invalidTimingWindow === true) failures.push(`accepts[${index}] has invalid validAfter/expiresAt order`);
+  });
+
+  if (Array.isArray(accepts)) {
+    accepts.forEach((raw, index) => {
+      if (raw && typeof raw === "object" && !("amount" in raw)) {
+        warnings.push(`accepts[${index}] omits atomic amount field; maxAmountRequired is present for x402 compatibility but strict v2 callers may expect amount`);
+      }
+      if (raw && typeof raw === "object" && !("maxTimeoutSeconds" in raw)) {
+        warnings.push(`accepts[${index}] omits maxTimeoutSeconds`);
+      }
+    });
+  }
+
+  const verdict = failures.length > 0 ? "fail" : warnings.length > 0 ? "review" : "pass";
+  return {
+    verdict,
+    strictV2: verdict !== "fail",
+    mayRetryWithPaymentSignature: verdict === "pass",
+    failures: [...new Set(failures)],
+    warnings: [...new Set(warnings)],
+    requiredHeaders: {
+      paymentRequired: challengeConsistency.primaryHeaderPresent,
+      xPaymentRequired: challengeConsistency.legacyMirrorPresent,
+      x402Version: challengeConsistency.versionHeaderPresent,
+    },
+    requiredBody: {
+      topLevelX402Version: payloadVersion == null ? null : Number(payloadVersion),
+      acceptsArray: Array.isArray(accepts),
+      acceptsCount: Array.isArray(accepts) ? accepts.length : 0,
+    },
+    note: verdict === "pass"
+      ? "strict x402 v2 wire checks passed; still bind signer caps, recipient, resource, network, and asset before retry"
+      : "do_not_invoke_signer_until_protocol_checks_pass_or_are_explicitly_accepted_by_policy",
+  };
+}
+
 function parseTimeMs(value) {
   if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
@@ -748,6 +812,14 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const requirementFingerprints = normalized.map(fingerprintRequirement);
   const requirementHashesSha256 = normalized.map(hashRequirement);
   const callerChecks = evaluateCallerExpectations(expected, normalized, url);
+  const protocolChecks = evaluateX402V2Protocol({
+    status: res.status,
+    json,
+    headers: res.headers,
+    requirements,
+    normalized,
+    challengeConsistency,
+  });
   const warnings = [];
   if (normalized.some(r => r.scheme && r.scheme !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
   if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
@@ -788,6 +860,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
     payTo: [...new Set(normalized.map(r => r.payTo).filter(Boolean))],
     retryable: res.status === 402 || res.status === 429 || res.status >= 500,
     warnings,
+    protocolChecks,
     callerChecks,
     latencyMs: Date.now() - started,
     fetchedAt: new Date().toISOString(),
