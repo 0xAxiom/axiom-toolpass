@@ -707,6 +707,11 @@ if (fs.existsSync(costGuardLibPath)) {
   if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !resourceHostDrift")) {
     violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple payTo recipients from allow to review");
   }
+  for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing resource protocol guard missing ${JSON.stringify(guard)}`);
+    }
+  }
   for (const guard of ["req.chainId", "req.chain_id", "Number.parseInt(s, 16)", "eip155:${s}"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: payment requirements must normalize chainId/chain_id network hints via ${JSON.stringify(guard)}`);
