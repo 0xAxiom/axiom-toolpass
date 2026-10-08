@@ -119,6 +119,34 @@ export const tool = {
       payTo: { type: "array", items: { type: "string" } },
       retryable: { type: "boolean" },
       warnings: { type: "array", items: { type: "string" } },
+      protocolChecks: {
+        type: "object",
+        description: "Strict x402 v2 wire-contract checks for the live 402 challenge before any signer retry.",
+        properties: {
+          verdict: { type: "string", enum: ["pass", "review", "fail"] },
+          strictV2: { type: "boolean" },
+          mayRetryWithPaymentSignature: { type: "boolean" },
+          failures: { type: "array", items: { type: "string" } },
+          warnings: { type: "array", items: { type: "string" } },
+          requiredHeaders: {
+            type: "object",
+            properties: {
+              paymentRequired: { type: "boolean" },
+              xPaymentRequired: { type: "boolean" },
+              x402Version: { type: "boolean" },
+            },
+          },
+          requiredBody: {
+            type: "object",
+            properties: {
+              topLevelX402Version: { type: ["number", "null"] },
+              acceptsArray: { type: "boolean" },
+              acceptsCount: { type: "integer" },
+            },
+          },
+          note: { type: "string" },
+        },
+      },
       callerChecks: {
         type: "object",
         properties: {
@@ -157,7 +185,7 @@ export const tool = {
       "url", "method", "status", "ok", "paymentRequired", "contentType",
       "x402Version", "acceptsToolPassAuth", "requirementCount", "requirements",
       "cheapestUsdc", "networks", "schemes", "payTo", "retryable",
-      "warnings", "callerChecks", "latencyMs", "fetchedAt", "evidence",
+      "warnings", "protocolChecks", "callerChecks", "latencyMs", "fetchedAt", "evidence",
     ],
   },
 
