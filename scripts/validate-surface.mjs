@@ -526,6 +526,9 @@ if (fs.existsSync(readmePath)) {
     "Pass-only predicateGate flows are zero-value identity proofs",
     "maxAmountRequired: \"0\"",
     "adapter must await verification, settlement/reporting, and Tool Pass usage receipts",
+    "settlement-failed",
+    "reporting-failed",
+    "predicate-identity",
     "shared-store replayGuard",
   ];
   if (readmeToolSdkParitySentinels.some(sentinel => !readme.includes(sentinel))) {
@@ -617,6 +620,9 @@ if (fs.existsSync(architecturePath)) {
     "maxAmountRequired: \"0\"",
     "shared-store replayGuard",
     "awaited payment verification, settlement/reporting",
+    "settlement-failed",
+    "reporting-failed",
+    "predicate-identity",
     "compatibility harness in the website checkout",
   ];
   if (architectureToolSdkParitySentinels.some(sentinel => !architecture.includes(sentinel))) {
