@@ -212,6 +212,8 @@ const runtimeSentinelChecks = [
       "chainId ?? req.chain_id",
       "Number.parseInt(s, 16)",
       "payloadVersions",
+      "expiresAt: req?.expiresAt",
+      "validAfter: req?.validAfter",
     ],
   },
   {
