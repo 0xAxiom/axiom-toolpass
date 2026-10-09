@@ -283,6 +283,24 @@ function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
   if (headerEnvelope?.x402Version !== 2 && headerEnvelope?.version !== 2) {
     fail(`${slug}: payment-required header x402Version/version is not 2`);
   }
+  for (const [source, envelope] of [["402 body", bodyEnvelope], ["payment-required header", headerEnvelope], ["x-payment-required header", legacyEnvelope]]) {
+    if (!envelope) continue;
+    const resource = envelope.resource;
+    if (!resource || typeof resource !== "object") {
+      fail(`${slug}: ${source} missing top-level x402 v2 resource object`);
+      continue;
+    }
+    const expectedResource = manifestTool.access?.x402?.resource ?? manifestTool.access?.identityProof?.resource ?? `${BASE_URL}/api/tools/${slug}`;
+    if (resource.type !== "http") {
+      fail(`${slug}: ${source} resource.type ${resource.type} is not http`);
+    }
+    if (resource.url !== expectedResource) {
+      fail(`${slug}: ${source} resource.url ${resource.url} does not match manifest ${expectedResource}`);
+    }
+    if (resource.method && !["GET", "POST"].includes(String(resource.method).toUpperCase())) {
+      fail(`${slug}: ${source} resource.method ${resource.method} is not a callable HTTP method`);
+    }
+  }
   if (bodyAccepts.length && headerAccepts.length && bodyAccepts.length !== headerAccepts.length) {
     fail(`${slug}: 402 body accepts length ${bodyAccepts.length} does not match payment-required header accepts length ${headerAccepts.length}`);
   }
