@@ -228,6 +228,9 @@ function checkPaymentRequirement(slug, manifestTool, requirement, source) {
   if (normalizeAmount(requirement.maxAmountRequired) !== expectedMax) {
     fail(`${slug}: ${source} maxAmountRequired ${requirement.maxAmountRequired} does not match manifest ${expectedMax}`);
   }
+  if (normalizeAmount(requirement.amount) !== expectedMax) {
+    fail(`${slug}: ${source} amount ${requirement.amount} does not match manifest maxAmountRequired ${expectedMax}`);
+  }
   if (expectedResource && requirement.resource !== expectedResource) {
     fail(`${slug}: ${source} resource ${requirement.resource} does not match manifest ${expectedResource}`);
   }
