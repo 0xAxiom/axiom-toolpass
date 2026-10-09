@@ -156,6 +156,23 @@ function atomicUsdcToDecimal(value) {
   }
 }
 
+function normalizeAtomicAmount(value) {
+  if (value == null) return null;
+  const s = String(value).trim();
+  if (!/^\d+$/.test(s)) return null;
+  try {
+    return BigInt(s).toString();
+  } catch {
+    return null;
+  }
+}
+
+function amountAliasMismatch(req) {
+  const max = normalizeAtomicAmount(req.maxAmountRequired);
+  const amount = normalizeAtomicAmount(req.amount);
+  return max != null && amount != null && max !== amount;
+}
+
 function sumUsdc(values) {
   const amounts = values.filter(v => typeof v === "number" && Number.isFinite(v));
   if (amounts.length === 0) return null;
@@ -249,6 +266,7 @@ function normalizeNetwork(value) {
 function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo, expectedResourceHost }) {
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
   const usdc = atomicUsdcToDecimal(amountRaw);
+  const amountMismatch = amountAliasMismatch(req);
   const network = normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null);
   const asset = req.asset ?? req.token ?? null;
   const assetNorm = asset ? String(asset).toLowerCase() : null;
@@ -280,7 +298,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const validAfterValid = validAfter == null || validAfterMs != null;
   const notYetValid = validAfterMs == null ? null : validAfterMs > nowMs;
   const invalidTimingWindow = expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && payToCompatible && resourceHostCompatible && amountValid && resourceBound && resourceProtocolOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && payToCompatible && resourceHostCompatible && amountValid && !amountMismatch && resourceBound && resourceProtocolOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -290,6 +308,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (!payToCompatible) warnings.push("payTo mismatch");
   if (!resourceHostCompatible) warnings.push("resource host mismatch");
   if (!amountValid) warnings.push("missing or invalid atomic USDC amount");
+  if (amountMismatch) warnings.push("amount alias mismatch between maxAmountRequired and amount");
   if (!payToPresent) warnings.push("missing payTo recipient");
   if (req.resource && resourceHost == null) warnings.push("unparseable resource URL");
   if (!resourceBound) warnings.push("missing resource host binding");
@@ -308,6 +327,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     asset: asset ?? null,
     payTo: payTo ?? null,
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
+    amount: req.amount == null ? null : String(req.amount),
+    amountAliasMismatch: amountMismatch,
     usdc,
     resource: req.resource ?? null,
     resourceProtocol,
@@ -423,6 +444,7 @@ export function guardX402Cost(input = {}) {
   if (compatible.length === 0) warnings.push("no compatible payment requirement found");
   if (requirements.some(r => r.warnings.includes("unsupported x402 scheme"))) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements have invalid atomic USDC amounts");
+  if (requirements.some(r => r.amountAliasMismatch)) warnings.push("one or more requirements have conflicting amount and maxAmountRequired fields");
   if (requirements.some(r => r.warnings.includes("missing payment asset"))) warnings.push("one or more requirements omit payment asset");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
   if (expectedPayToNorm && !requirements.some(r => String(r.payTo || "").toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
