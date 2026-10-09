@@ -258,9 +258,11 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("normalizePaymentAsset")
     || !liveMatrix.includes("x402 || identityProof")
     || !liveMatrix.includes("x402/identity route missing x-402-version: 2 header")
+    || !liveMatrix.includes("missing top-level x402 v2 resource object")
+    || !liveMatrix.includes("resource.url ${resource.url} does not match manifest")
     || !liveMatrix.includes("amount ${requirement.amount} does not match manifest maxAmountRequired")
     || !liveMatrix.includes("does not match manifest/Base USDC")) {
-    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, and bind priced plus zero-value identity-proof amount/asset fields to manifest/Base USDC");
+    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, enforce top-level x402 v2 resource objects, and bind priced plus zero-value identity-proof amount/asset fields to manifest/Base USDC");
   }
   if (!liveMatrix.includes("describeFetchError")
     || !liveMatrix.includes("timed out after ${REQUEST_TIMEOUT_MS}ms")
