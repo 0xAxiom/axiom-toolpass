@@ -258,9 +258,11 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("normalizePaymentAsset")
     || !liveMatrix.includes("x402 || identityProof")
     || !liveMatrix.includes("x402/identity route missing x-402-version: 2 header")
+    || !liveMatrix.includes("missing top-level x402 v2 resource object")
+    || !liveMatrix.includes("resource.url ${resource.url} does not match manifest")
     || !liveMatrix.includes("amount ${requirement.amount} does not match manifest maxAmountRequired")
     || !liveMatrix.includes("does not match manifest/Base USDC")) {
-    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, and bind priced plus zero-value identity-proof amount/asset fields to manifest/Base USDC");
+    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, enforce top-level x402 v2 resource objects, and bind priced plus zero-value identity-proof amount/asset fields to manifest/Base USDC");
   }
   if (!liveMatrix.includes("describeFetchError")
     || !liveMatrix.includes("timed out after ${REQUEST_TIMEOUT_MS}ms")
@@ -463,6 +465,7 @@ if (fs.existsSync(readmePath)) {
     "payment-signature",
     "parse the header challenge first",
     "maximum spend",
+    "accepts[0].amount",
     "maxAmountRequired",
     "validAfter",
     "payTo",
@@ -477,7 +480,7 @@ if (fs.existsSync(readmePath)) {
     "settlement amount is actual usage and must be <= the signed maximum",
   ];
   if (readmeBuyerSentinels.some(sentinel => !readme.includes(sentinel)) || !/do not paste raw private keys/i.test(readme)) {
-    violations.push("README.md: x402 first-use docs must name header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, maximum spend ceilings, maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
+    violations.push("README.md: x402 first-use docs must name header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, maximum spend ceilings, accepts[0].amount plus maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, and validAfter clock-skew handling");
   }
   if (!readme.includes("curl -i 'https://www.clawbots.org/api/tools/gas-oracle'") || readme.includes("curl -s 'https://www.clawbots.org/api/tools/gas-oracle'")) {
     violations.push("README.md: paid direct-HTTP gas-oracle example must use curl -i so first-use callers can see payment-required / x-payment-required / x-402-version headers before signing");
@@ -540,8 +543,8 @@ if (fs.existsSync(readmePath)) {
 const howToPath = path.join(ROOT, "docs/HOW-TO-ADD-A-TOOL.md");
 if (fs.existsSync(howToPath)) {
   const howTo = fs.readFileSync(howToPath, "utf8");
-  if (!howTo.includes("payment-required") || !howTo.includes("x-payment-required") || !howTo.includes("x-402-version") || !howTo.includes("payment-signature") || !howTo.includes("header challenge first") || !howTo.includes("maximum spend ceiling") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes") || !howTo.includes("legacy `authentication.header` example") || !howTo.includes("aggregate `/api/manifest` first-use metadata")) {
-    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, buyer max-spend ceilings, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, EIP-3009 validAfter clock-skew handling, and the hash-stable per-tool manifest vs aggregate first-use metadata boundary");
+  if (!howTo.includes("payment-required") || !howTo.includes("x-payment-required") || !howTo.includes("x-402-version") || !howTo.includes("payment-signature") || !howTo.includes("header challenge first") || !howTo.includes("maximum spend ceiling") || !howTo.includes("accepts[0].amount") || !howTo.includes("access.x402.maxAmountRequired") || !howTo.includes("validAfter") || !howTo.includes("approved x402 requirement") || !howTo.includes("payTo") || !howTo.includes("resource") || !howTo.includes("managed wallet/provider") || !howTo.includes("raw private keys") || !howTo.includes("HTTP Message Signatures") || !howTo.includes("registrationUrl") || !howTo.includes("signatureSchemes") || !howTo.includes("legacy `authentication.header` example") || !howTo.includes("aggregate `/api/manifest` first-use metadata")) {
+    violations.push("docs/HOW-TO-ADD-A-TOOL.md: invocation docs must teach header-native payment-required / x-payment-required / x-402-version handling, payment-signature retry transport, buyer max-spend ceilings, accepts[0].amount plus maxAmountRequired, approved payTo/resource binding, managed wallet/provider custody boundary, HTTP Message Signatures response-integrity metadata, EIP-3009 validAfter clock-skew handling, and the hash-stable per-tool manifest vs aggregate first-use metadata boundary");
   }
   const howToFixedPriceSentinels = [
     "fixed-price-only until explicit `upto`/metered support lands",
@@ -594,8 +597,8 @@ if (fs.existsSync(howToPath)) {
 const architecturePath = path.join(ROOT, "docs/ARCHITECTURE.md");
 if (fs.existsSync(architecturePath)) {
   const architecture = fs.readFileSync(architecturePath, "utf8");
-  if (!architecture.includes("managed wallet/provider") || !architecture.includes("maximum spend ceiling") || !architecture.includes("maxAmountRequired") || !architecture.includes("payTo") || !architecture.includes("resource") || !architecture.includes("response-integrity") || !architecture.includes("validAfter") || !architecture.includes("raw-private-key-shaped examples")) {
-    violations.push("docs/ARCHITECTURE.md: payment architecture must preserve buyer custody boundaries, spend caps, requirement binding, response-integrity metadata, and validAfter handling");
+  if (!architecture.includes("managed wallet/provider") || !architecture.includes("maximum spend ceiling") || !architecture.includes("accepts[0].amount") || !architecture.includes("maxAmountRequired") || !architecture.includes("payTo") || !architecture.includes("resource") || !architecture.includes("response-integrity") || !architecture.includes("validAfter") || !architecture.includes("raw-private-key-shaped examples")) {
+    violations.push("docs/ARCHITECTURE.md: payment architecture must preserve buyer custody boundaries, spend caps, accepts[0].amount plus maxAmountRequired binding, response-integrity metadata, and validAfter handling");
   }
   const architectureFixedPriceSentinels = [
     "fixed-price-only until explicit `upto`/metered support lands",
