@@ -273,6 +273,8 @@ function canonicalPaymentRequirements(value) {
     payTo: req?.payTo ?? req?.recipient ?? null,
     amount: req?.maxAmountRequired ?? req?.amount ?? req?.price ?? req?.maxAmount ?? null,
     resource: req?.resource ?? null,
+    expiresAt: req?.expiresAt ?? req?.expires_at ?? req?.expiry ?? req?.deadline ?? req?.validUntil ?? req?.extra?.expiresAt ?? req?.extra?.expiry ?? null,
+    validAfter: req?.validAfter ?? req?.valid_after ?? req?.notBefore ?? req?.not_before ?? req?.extra?.validAfter ?? req?.extra?.valid_after ?? null,
   })));
 }
 
@@ -359,6 +361,7 @@ function evaluateX402V2Protocol({ status, json, headers, requirements, normalize
     if (!req.asset || !/^0x[0-9a-fA-F]{40}$/.test(String(req.asset))) failures.push(`accepts[${index}].asset is not an EVM address`);
     if (!req.payTo || !/^0x[0-9a-fA-F]{40}$/.test(String(req.payTo))) failures.push(`accepts[${index}].payTo is not an EVM address`);
     if (!req.maxAmountRequired || /^\d+$/.test(String(req.maxAmountRequired)) === false) failures.push(`accepts[${index}].maxAmountRequired is not an atomic integer string`);
+    if (req.amountAliasMismatch === true) failures.push(`accepts[${index}].amount does not match maxAmountRequired`);
     if (!req.resource || protocolFromResource(req.resource) !== "https:") failures.push(`accepts[${index}].resource is not an HTTPS URL`);
     if (req.expired === true) failures.push(`accepts[${index}] is expired`);
     if (req.notYetValid === true) failures.push(`accepts[${index}] is not valid yet`);
@@ -415,6 +418,7 @@ function parseTimeMs(value) {
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object") return null;
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? req.maxAmount ?? null;
+  const amountMismatch = amountAliasMismatch(req);
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
   const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   const expiresAtMs = parseTimeMs(expiresAt);
@@ -426,6 +430,8 @@ function normalizeRequirement(req) {
     asset: req.asset ?? req.token ?? null,
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
+    amount: req.amount == null ? null : String(req.amount),
+    amountAliasMismatch: amountMismatch,
     resource: req.resource ?? null,
     resourceProtocol: protocolFromResource(req.resource),
     description: req.description ?? null,
@@ -522,6 +528,23 @@ function amountToUsdc(amount) {
   } catch {
     return null;
   }
+}
+
+function normalizeAtomicAmount(value) {
+  if (value == null) return null;
+  const s = String(value).trim();
+  if (!/^\d+$/.test(s)) return null;
+  try {
+    return BigInt(s).toString();
+  } catch {
+    return null;
+  }
+}
+
+function amountAliasMismatch(req) {
+  const max = normalizeAtomicAmount(req.maxAmountRequired);
+  const amount = normalizeAtomicAmount(req.amount);
+  return max != null && amount != null && max !== amount;
 }
 
 function normalizeExpectedAddress(value) {
@@ -825,6 +848,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
   if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset");
   if (normalized.some(r => !r.payTo)) warnings.push("one or more payment requirements omit payTo recipient");
+  if (normalized.some(r => r.amountAliasMismatch)) warnings.push("one or more payment requirements have conflicting amount and maxAmountRequired fields");
   if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
   if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
   if (insecureResourceBindings > 0) warnings.push("one or more payment requirement resource bindings are not HTTPS; do not invoke a signer for non-HTTPS resources");
