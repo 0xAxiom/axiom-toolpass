@@ -291,14 +291,20 @@ function checkChallengeEnvelope(slug, manifestTool, response, responseText) {
       continue;
     }
     const expectedResource = manifestTool.access?.x402?.resource ?? manifestTool.access?.identityProof?.resource ?? `${BASE_URL}/api/tools/${slug}`;
+    const expectedMethod = String(manifestTool.call?.method || "GET").toUpperCase();
+    const resourceMethod = typeof resource.method === "string" ? resource.method.toUpperCase() : null;
     if (resource.type !== "http") {
       fail(`${slug}: ${source} resource.type ${resource.type} is not http`);
     }
     if (resource.url !== expectedResource) {
       fail(`${slug}: ${source} resource.url ${resource.url} does not match manifest ${expectedResource}`);
     }
-    if (resource.method && !["GET", "POST"].includes(String(resource.method).toUpperCase())) {
+    if (!resourceMethod) {
+      fail(`${slug}: ${source} resource.method is missing; expected manifest call method ${expectedMethod}`);
+    } else if (!["GET", "POST"].includes(resourceMethod)) {
       fail(`${slug}: ${source} resource.method ${resource.method} is not a callable HTTP method`);
+    } else if (resourceMethod !== expectedMethod) {
+      fail(`${slug}: ${source} resource.method ${resource.method} does not match manifest call method ${expectedMethod}`);
     }
   }
   if (bodyAccepts.length && headerAccepts.length && bodyAccepts.length !== headerAccepts.length) {
