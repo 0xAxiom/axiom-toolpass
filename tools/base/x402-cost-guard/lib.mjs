@@ -12,7 +12,12 @@ const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 const AXIOM_TOOLPASS_TREASURY = "0xef2cc7d15d3421629f93ffa39727f14179f31c75".toLowerCase();
 const TRUSTED_RECIPIENTS = new Map([
-  [AXIOM_TOOLPASS_TREASURY, "Axiom Tool Pass treasury payTo"],
+  [AXIOM_TOOLPASS_TREASURY, {
+    label: "Axiom Tool Pass treasury payTo",
+    network: "eip155:8453",
+    evidence: "canonical recipient used by clawbots.org Tool Pass x402 envelopes and aggregate /api/manifest access.x402.payTo",
+    reviewBoundary: "known receiver evidence only; caller must still bind network, asset, resource, amount, and timing before signing",
+  }],
 ]);
 const NEAR_EXPIRY_MS = 60_000;
 const SUPPORTED_SCHEME = "exact";
@@ -26,12 +31,24 @@ function recipientTrustEvidence(recipients) {
   const normalized = [...new Set(recipients.map(normalizeAddress).filter(Boolean))];
   const trustedRecipients = normalized.filter(address => TRUSTED_RECIPIENTS.has(address));
   const unknownRecipients = normalized.filter(address => !TRUSTED_RECIPIENTS.has(address));
+  const recipientEvidence = normalized.map(address => {
+    const knownReceiverEvidence = TRUSTED_RECIPIENTS.get(address) ?? null;
+    return {
+      address,
+      trusted: Boolean(knownReceiverEvidence),
+      label: knownReceiverEvidence?.label ?? null,
+      network: knownReceiverEvidence?.network ?? null,
+      evidence: knownReceiverEvidence?.evidence ?? null,
+      reviewBoundary: knownReceiverEvidence?.reviewBoundary ?? "unknown receiver; require caller review or external registry/reputation evidence before signing",
+    };
+  });
   return {
     trustedRecipients,
-    trustedLabels: trustedRecipients.map(address => TRUSTED_RECIPIENTS.get(address)),
+    trustedLabels: trustedRecipients.map(address => TRUSTED_RECIPIENTS.get(address)?.label).filter(Boolean),
     unknownRecipients,
+    recipientEvidence,
     allRecipientsTrusted: normalized.length > 0 && unknownRecipients.length === 0,
-    trustPolicy: "known Axiom Tool Pass treasury payTo receipts may proceed; unknown payTo recipients require caller review before signing",
+    trustPolicy: "known receiver evidence may proceed only with spend, network, asset, resource, amount, and timing binding; unknown payTo recipients require caller review before signing",
   };
 }
 

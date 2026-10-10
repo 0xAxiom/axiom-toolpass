@@ -725,7 +725,7 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: payment requirements must normalize chainId/chain_id network hints via ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes", "responseIntegrityIncomplete", "response-integrity metadata must be complete before signing", "amountAliasMismatch", "conflicting amount and maxAmountRequired fields", "recipientTrustEvidence", "unknownRecipients", "not in the trusted receiver set", "known Axiom Tool Pass treasury payTo"]) {
+  for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes", "responseIntegrityIncomplete", "response-integrity metadata must be complete before signing", "amountAliasMismatch", "conflicting amount and maxAmountRequired fields", "recipientTrustEvidence", "recipientEvidence", "knownReceiverEvidence", "unknownRecipients", "not in the trusted receiver set", "known receiver evidence", "canonical recipient used by clawbots.org Tool Pass x402 envelopes", "unknown receiver; require caller review"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing no-signer evidence missing ${JSON.stringify(guard)}`);
     }
