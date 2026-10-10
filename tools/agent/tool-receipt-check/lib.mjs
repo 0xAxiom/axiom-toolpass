@@ -480,10 +480,7 @@ async function assertSafeEndpointHost(urlString) {
 }
 
 export function extractEndpointRequirements(status, headers, json) {
-  const headerPayload = pickHeader(headers, "payment-required")
-    || pickHeader(headers, "x-payment-required")
-    || pickHeader(headers, "x-402-payment-required");
-  const headerJson = parseJsonOrBase64Json(headerPayload);
+  const { json: headerJson } = inspectEndpointPaymentHeader(headers);
   const candidates = [
     headerJson?.paymentRequirements,
     headerJson?.accepts,
@@ -500,6 +497,23 @@ export function extractEndpointRequirements(status, headers, json) {
     if (candidate && typeof candidate === "object" && Array.isArray(candidate.accepts)) return candidate.accepts;
   }
   return status === 402 ? [] : null;
+}
+
+export function inspectEndpointPaymentHeader(headers) {
+  const headerName = pickHeader(headers, "payment-required")
+    ? "payment-required"
+    : pickHeader(headers, "x-payment-required")
+      ? "x-payment-required"
+      : pickHeader(headers, "x-402-payment-required")
+        ? "x-402-payment-required"
+        : null;
+  const value = headerName ? pickHeader(headers, headerName) : null;
+  const rawJsonPaymentHeader = typeof value === "string" && /^[\s]*[{[]/.test(value) && Boolean(parseJsonSafe(value));
+  return {
+    headerName,
+    rawJsonPaymentHeader,
+    json: parseJsonOrBase64Json(value),
+  };
 }
 
 function exampleForProperty(name, schema = {}) {
@@ -553,6 +567,7 @@ async function probeEndpoint(endpoint, timeoutMs, manifest = null) {
     });
     const text = await res.text();
     const json = parseJsonSafe(text);
+    const paymentHeader = inspectEndpointPaymentHeader(res.headers);
     const requirements = extractEndpointRequirements(res.status, res.headers, json) || [];
     return {
       attempted: true,
@@ -561,6 +576,8 @@ async function probeEndpoint(endpoint, timeoutMs, manifest = null) {
       requirementCount: requirements.length,
       networks: [...new Set(requirements.map((r) => r?.network).filter(Boolean))],
       payTo: [...new Set(requirements.map((r) => String(r?.payTo || "").toLowerCase()).filter(Boolean))],
+      paymentHeader: paymentHeader.headerName,
+      rawJsonPaymentHeader: paymentHeader.rawJsonPaymentHeader,
       latencyMs: Date.now() - started,
       error: null,
       request: {
@@ -623,6 +640,7 @@ export async function checkToolReceipt(input = {}) {
   if (onChain && !hashMatchesOnChain) problems.push("live manifest hash differs from on-chain manifestHash");
   if (onChain && !toolPassCollectionConfigured) problems.push("Tool Pass collection is not configured on the access predicate");
   if (endpointProbe.attempted && !endpointLive) problems.push("endpoint probe failed or returned server error");
+  if (endpointProbe.rawJsonPaymentHeader) problems.push("endpoint payment-required challenge header is raw JSON; expected base64 JSON for x402 HTTP v2");
 
   const verdict = problems.length === 0 ? "pass" : validation.ok && endpointLive ? "warn" : "fail";
 
