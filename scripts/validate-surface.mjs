@@ -759,7 +759,7 @@ if (fs.existsSync(preflightLibPath)) {
 const receiptCheckLibPath = path.join(ROOT, "tools/agent/tool-receipt-check/lib.mjs");
 if (fs.existsSync(receiptCheckLibPath)) {
   const lib = fs.readFileSync(receiptCheckLibPath, "utf8");
-  for (const guard of ["payment-required", "parseJsonOrBase64Json", "pickHeader", "x-402-payment-required", "x-payment-required", "exampleBodyFromManifest", "exampleForProperty", "request: {", "readBodyWithCap", "bodyTruncated", "manifest response body exceeded", "MAX_MANIFEST_BYTES"]) {
+  for (const guard of ["payment-required", "parseJsonOrBase64Json", "pickHeader", "x-402-payment-required", "x-payment-required", "inspectEndpointPaymentHeader", "rawJsonPaymentHeader", "endpoint payment-required challenge header is raw JSON; expected base64 JSON for x402 HTTP v2", "exampleBodyFromManifest", "exampleForProperty", "request: {", "readBodyWithCap", "bodyTruncated", "manifest response body exceeded", "MAX_MANIFEST_BYTES"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: x402 v2 endpoint-probe header parser missing ${JSON.stringify(guard)}`);
     }
