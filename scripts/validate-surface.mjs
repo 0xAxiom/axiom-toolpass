@@ -262,9 +262,11 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("x402/identity route missing x-402-version: 2 header")
     || !liveMatrix.includes("missing top-level x402 v2 resource object")
     || !liveMatrix.includes("resource.url ${resource.url} does not match manifest")
+    || !liveMatrix.includes("resource.method is missing; expected manifest call method")
+    || !liveMatrix.includes("resource.method ${resource.method} does not match manifest call method")
     || !liveMatrix.includes("amount ${requirement.amount} does not match manifest maxAmountRequired")
     || !liveMatrix.includes("does not match manifest/Base USDC")) {
-    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, enforce top-level x402 v2 resource objects, and bind priced plus zero-value identity-proof amount/asset fields to manifest/Base USDC");
+    violations.push("scripts/verify-live-matrix.mjs: live x402 challenge verifier must reject raw JSON payment-required headers, require base64 JSON, compare every body/header accept entry, enforce top-level x402 v2 resource objects and methods, and bind priced plus zero-value identity-proof amount/asset fields to manifest/Base USDC");
   }
   if (!liveMatrix.includes("describeFetchError")
     || !liveMatrix.includes("timed out after ${REQUEST_TIMEOUT_MS}ms")
@@ -777,7 +779,7 @@ for (const check of adviceBoundaryRouteChecks) {
 const receiptCheckLibPath = path.join(ROOT, "tools/agent/tool-receipt-check/lib.mjs");
 if (fs.existsSync(receiptCheckLibPath)) {
   const lib = fs.readFileSync(receiptCheckLibPath, "utf8");
-  for (const guard of ["payment-required", "parseJsonOrBase64Json", "pickHeader", "x-402-payment-required", "x-payment-required", "exampleBodyFromManifest", "exampleForProperty", "request: {", "readBodyWithCap", "bodyTruncated", "manifest response body exceeded", "MAX_MANIFEST_BYTES"]) {
+  for (const guard of ["payment-required", "parseJsonOrBase64Json", "pickHeader", "x-402-payment-required", "x-payment-required", "inspectEndpointPaymentHeader", "rawJsonPaymentHeader", "endpoint payment-required challenge header is raw JSON; expected base64 JSON for x402 HTTP v2", "exampleBodyFromManifest", "exampleForProperty", "request: {", "readBodyWithCap", "bodyTruncated", "manifest response body exceeded", "MAX_MANIFEST_BYTES"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: x402 v2 endpoint-probe header parser missing ${JSON.stringify(guard)}`);
     }
