@@ -165,6 +165,9 @@ for (const lane of fs.readdirSync(TOOLS)) {
         violations.push(`${lane}/${slug}/route.mjs: Surface B pricing descriptors are fixed-price-only until explicit metered/upto adapter support lands`);
       }
     }
+    if (/pricing\s*:\s*\{[\s\S]*?x402\s*:\s*\{[\s\S]*?network\s*:\s*["']base["']/m.test(src)) {
+      violations.push(`${lane}/${slug}/route.mjs: x402 pricing.network must use CAIP-2 eip155:8453, not legacy base`);
+    }
 
     if (hasYaml) {
       const yaml = fs.readFileSync(yamlPath, "utf8");
