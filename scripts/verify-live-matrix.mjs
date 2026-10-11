@@ -100,12 +100,17 @@ async function readBoundedText(response) {
   return text.length > MAX_BODY_CHARS ? `${text.slice(0, MAX_BODY_CHARS)}…[truncated]` : text;
 }
 
-async function fetchJson(url) {
-  const response = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
+async function fetchText(url, accept = "text/plain") {
+  const response = await fetchWithTimeout(url, { headers: { accept } });
   const text = await response.text();
   if (!response.ok) {
     throw new Error(`${url} returned ${response.status}: ${text.slice(0, 240)}`);
   }
+  return text;
+}
+
+async function fetchJson(url) {
+  const text = await fetchText(url, "application/json");
   try {
     return JSON.parse(text);
   } catch (error) {
@@ -374,6 +379,35 @@ function checkChallengeHeaders(slug, manifestTool, response, responseText) {
   }
 }
 
+function textHasSlug(text, slug) {
+  return text.includes(`/api/tools/${slug}`) || text.includes(`tools/${slug}`) || text.includes(`/${slug}.json`) || text.includes(slug);
+}
+
+async function checkTextDiscoverySurface(pathname, accept, localSlugs, expectedStats) {
+  const url = `${BASE_URL}${pathname}`;
+  let text;
+  try {
+    text = await fetchText(url, accept);
+  } catch (error) {
+    fail(`${pathname} ${error.message}`);
+    return;
+  }
+  if (expectedStats?.total != null && !text.includes(String(expectedStats.total))) {
+    fail(`${pathname} does not include manifest total ${expectedStats.total}`);
+  }
+  for (const slug of localSlugs) {
+    if (!textHasSlug(text, slug)) {
+      fail(`${pathname} missing local slug ${slug}`);
+    }
+  }
+}
+
+async function checkDiscoverySurfaces(manifest, localSlugs) {
+  await checkTextDiscoverySurface("/tools.llms.txt", "text/plain", localSlugs, manifest.stats);
+  await checkTextDiscoverySurface("/skill.md", "text/markdown", localSlugs, manifest.stats);
+  await checkTextDiscoverySurface("/tools", "text/html", localSlugs, manifest.stats);
+}
+
 async function checkMcpSurface(manifest, localSlugs) {
   const cardUrl = `${BASE_URL}/.well-known/mcp.json`;
   let card;
@@ -595,6 +629,7 @@ for (const slug of [...localSlugs].sort()) {
 }
 
 await checkMcpSurface(manifest, localSlugs);
+await checkDiscoverySurfaces(manifest, localSlugs);
 
 const byStatus = new Map();
 for (const row of routeRows) byStatus.set(row.status, (byStatus.get(row.status) || 0) + 1);
