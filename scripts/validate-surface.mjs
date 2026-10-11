@@ -280,6 +280,13 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("/api/mcp ${method} ${error.message}")) {
     violations.push("scripts/verify-live-matrix.mjs: live verifier must convert timeout/fetch aborts into scoped failures instead of uncaught process crashes");
   }
+  if (!liveMatrix.includes("checkDiscoverySurfaces")
+    || !liveMatrix.includes("/tools.llms.txt")
+    || !liveMatrix.includes("/skill.md")
+    || !liveMatrix.includes("/tools")
+    || !liveMatrix.includes("missing local slug ${slug}")) {
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must check human and agent discovery surfaces (/tools, /tools.llms.txt, /skill.md) for every local deployable slug and manifest total");
+  }
 }
 
 const docDriftChecks = [
