@@ -68,7 +68,7 @@ export const tool = {
   pricing: {
     free: { description: "Aggregate burn stats" },
     pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
-    x402: { usdc: "0.005", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", network: "base", description: "Premium tier — recent burns" },
+    x402: { usdc: "0.005", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", network: "eip155:8453", description: "Premium tier — recent burns" },
   },
   // `tiered` = always returns 200, response shape depends on resolved tier.
   access: { mode: "tiered" },

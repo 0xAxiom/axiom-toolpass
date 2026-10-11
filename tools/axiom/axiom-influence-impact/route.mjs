@@ -91,7 +91,7 @@ export const tool = {
     x402: {
       usdc: "0.01",
       payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
-      network: "base",
+      network: "eip155:8453",
       description: "Per-token influence-to-volume attribution leaderboard",
     },
   },

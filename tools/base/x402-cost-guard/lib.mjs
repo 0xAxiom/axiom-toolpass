@@ -12,7 +12,12 @@ const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 const AXIOM_TOOLPASS_TREASURY = "0xef2cc7d15d3421629f93ffa39727f14179f31c75".toLowerCase();
 const TRUSTED_RECIPIENTS = new Map([
-  [AXIOM_TOOLPASS_TREASURY, "Axiom Tool Pass treasury payTo"],
+  [AXIOM_TOOLPASS_TREASURY, {
+    label: "Axiom Tool Pass treasury payTo",
+    network: "eip155:8453",
+    evidence: "canonical recipient used by clawbots.org Tool Pass x402 envelopes and aggregate /api/manifest access.x402.payTo",
+    reviewBoundary: "known receiver evidence only; caller must still bind network, asset, resource, amount, and timing before signing",
+  }],
 ]);
 const NEAR_EXPIRY_MS = 60_000;
 const SUPPORTED_SCHEME = "exact";
@@ -26,12 +31,24 @@ function recipientTrustEvidence(recipients) {
   const normalized = [...new Set(recipients.map(normalizeAddress).filter(Boolean))];
   const trustedRecipients = normalized.filter(address => TRUSTED_RECIPIENTS.has(address));
   const unknownRecipients = normalized.filter(address => !TRUSTED_RECIPIENTS.has(address));
+  const recipientEvidence = normalized.map(address => {
+    const knownReceiverEvidence = TRUSTED_RECIPIENTS.get(address) ?? null;
+    return {
+      address,
+      trusted: Boolean(knownReceiverEvidence),
+      label: knownReceiverEvidence?.label ?? null,
+      network: knownReceiverEvidence?.network ?? null,
+      evidence: knownReceiverEvidence?.evidence ?? null,
+      reviewBoundary: knownReceiverEvidence?.reviewBoundary ?? "unknown receiver; require caller review or external registry/reputation evidence before signing",
+    };
+  });
   return {
     trustedRecipients,
-    trustedLabels: trustedRecipients.map(address => TRUSTED_RECIPIENTS.get(address)),
+    trustedLabels: trustedRecipients.map(address => TRUSTED_RECIPIENTS.get(address)?.label).filter(Boolean),
     unknownRecipients,
+    recipientEvidence,
     allRecipientsTrusted: normalized.length > 0 && unknownRecipients.length === 0,
-    trustPolicy: "known Axiom Tool Pass treasury payTo receipts may proceed; unknown payTo recipients require caller review before signing",
+    trustPolicy: "known receiver evidence may proceed only with spend, network, asset, resource, amount, and timing binding; unknown payTo recipients require caller review before signing",
   };
 }
 
@@ -216,6 +233,7 @@ function quoteFingerprint(req) {
   // to the same receipt when they carry the same x402 timing value.
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
   const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
+  const receiverAuthorizer = req.receiverAuthorizer ?? req.receiver_authorizer ?? req.extra?.receiverAuthorizer ?? req.extra?.receiver_authorizer ?? null;
   const stable = {
     scheme: req.scheme ?? null,
     network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
@@ -223,6 +241,7 @@ function quoteFingerprint(req) {
     payTo: req.payTo ? String(req.payTo).toLowerCase() : null,
     maxAmountRequired: req.maxAmountRequired ?? null,
     resource: req.resource ?? null,
+    receiverAuthorizer: receiverAuthorizer == null ? null : String(receiverAuthorizer).toLowerCase(),
     expiresAt,
     validAfter,
   };
@@ -285,6 +304,12 @@ function pathFromResource(value) {
   }
 }
 
+function normalizeReceiverAuthorizer(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toLowerCase();
+  return /^0x[a-f0-9]{40}$/.test(normalized) ? normalized : String(value).trim();
+}
+
 function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo }) {
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
   const usdc = atomicUsdcToDecimal(amountRaw);
@@ -295,6 +320,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const payTo = req.payTo ?? req.recipient ?? null;
   const payToNorm = normalizeAddress(payTo);
   const expectedPayToNorm = normalizeAddress(expectedPayTo);
+  const receiverAuthorizer = normalizeReceiverAuthorizer(req.receiverAuthorizer ?? req.receiver_authorizer ?? req.extra?.receiverAuthorizer ?? req.extra?.receiver_authorizer);
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
   const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   const expiresAtMs = parseExpiryMs(expiresAt);
@@ -346,6 +372,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     network,
     asset: asset ?? null,
     payTo: payTo ?? null,
+    receiverAuthorizer,
     maxAmountRequired: amountRaw == null ? null : String(amountRaw),
     amount: req.amount == null ? null : String(req.amount),
     amountAliasMismatch: amountMismatch,
@@ -373,6 +400,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
 function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, expectedPayTo, responseIntegrityIncomplete, recipientTrust }) {
   const reasons = [];
   const uniqueRecipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
+  const uniqueReceiverAuthorizers = [...new Set(requirements.map(r => r.receiverAuthorizer).filter(Boolean).map(String))];
   const uniqueResourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   const uniqueResourcePaths = [...new Set(requirements.map(r => r.resourcePath).filter(Boolean).map(String))];
   if (requirements.length === 0) reasons.push("no payment requirements were found");
@@ -386,6 +414,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) reasons.push("one or more payment requirement validAfter values could not be parsed");
   if (requirements.some(r => r.invalidTimingWindow === true)) reasons.push("one or more payment requirements have validAfter greater than or equal to expiresAt");
   if (uniqueRecipients.length > 1) reasons.push("multiple payTo recipients were present");
+  if (uniqueReceiverAuthorizers.length > 1) reasons.push("multiple receiverAuthorizer values were present");
   if (recipientTrust?.unknownRecipients?.length > 0) reasons.push("one or more payTo recipients are not in the trusted receiver set");
   if (uniqueResourceHosts.length > 1) reasons.push("multiple resource hosts were present");
   if (uniqueResourcePaths.length > 1) reasons.push("multiple resource paths were present");
@@ -414,7 +443,9 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
     spendCeilingDeltaUsdc: cheapestCompatible?.usdc != null ? Number((maxUsdc - cheapestCompatible.usdc).toFixed(6)) : null,
     selectedRequirementIndex: cheapestCompatible?.index ?? null,
     recipientCount: uniqueRecipients.length,
+    receiverAuthorizerCount: uniqueReceiverAuthorizers.length,
     selectedPayTo: cheapestCompatible?.payTo ?? null,
+    selectedReceiverAuthorizer: cheapestCompatible?.receiverAuthorizer ?? null,
     selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
     expectedPayTo: expectedPayTo ?? null,
   };
@@ -448,11 +479,13 @@ export function guardX402Cost(input = {}) {
   const nearExpiryCount = requirements.filter(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS).length;
   const cheapestCompatibleNearExpiry = Boolean(cheapestCompatible?.expiresAtMs != null && cheapestCompatible.expired === false && cheapestCompatible.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS);
   const recipients = [...new Set(requirements.map(r => r.payTo).filter(Boolean).map(String))];
+  const receiverAuthorizers = [...new Set(requirements.map(r => r.receiverAuthorizer).filter(Boolean).map(String))];
   const recipientTrust = recipientTrustEvidence(recipients);
   const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   const resourceProtocols = [...new Set(requirements.map(r => r.resourceProtocol).filter(Boolean).map(String))];
   const resourcePaths = [...new Set(requirements.map(r => r.resourcePath).filter(Boolean).map(String))];
   const recipientDrift = recipients.length > 1;
+  const receiverAuthorizerDrift = receiverAuthorizers.length > 1;
   const resourceHostDrift = resourceHosts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
@@ -475,6 +508,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.invalidTimingWindow === true)) warnings.push("one or more requirements have validAfter greater than or equal to expiresAt");
   if (recipientDrift) warnings.push("multiple payTo recipients were present");
   if (expectedPayTo && !requirements.some(r => normalizeAddress(r.payTo) === normalizeAddress(expectedPayTo))) warnings.push("no requirement matches expectedPayTo recipient");
+  if (receiverAuthorizerDrift) warnings.push("multiple receiverAuthorizer values were present");
   if (recipientTrust.unknownRecipients.length > 0) warnings.push("one or more payTo recipients are not in the trusted receiver set");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
@@ -487,7 +521,7 @@ export function guardX402Cost(input = {}) {
   if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, expectedPayTo, responseIntegrityIncomplete, recipientTrust });
@@ -526,6 +560,9 @@ export function guardX402Cost(input = {}) {
       compatibleQuotedUsdc,
       recipientCount: recipients.length,
       recipients,
+      receiverAuthorizerCount: receiverAuthorizers.length,
+      receiverAuthorizers,
+      receiverAuthorizerDrift,
       recipientTrust,
       resourceProtocols,
       resourceHosts,
