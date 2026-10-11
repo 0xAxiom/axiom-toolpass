@@ -287,6 +287,13 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("missing local slug ${slug}")) {
     violations.push("scripts/verify-live-matrix.mjs: live verifier must check human and agent discovery surfaces (/tools, /tools.llms.txt, /skill.md) for every local deployable slug and manifest total");
   }
+  if (!liveMatrix.includes("checkManifestMethodContract")
+    || !liveMatrix.includes("/api/manifest HEAD returned")
+    || !liveMatrix.includes("/api/manifest POST returned")
+    || !liveMatrix.includes("method_not_allowed")
+    || !liveMatrix.includes("rel=\"service-desc\"")) {
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/manifest GET-adjacent method contract with HEAD no body, GET/HEAD Allow headers, discovery Link headers, and POST 405 method_not_allowed JSON");
+  }
 }
 
 const docDriftChecks = [

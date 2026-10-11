@@ -118,6 +118,49 @@ async function fetchJson(url) {
   }
 }
 
+function headerIncludesLink(response, expectedPath, expectedRel) {
+  const links = response.headers.get("link") || "";
+  return links.includes(`<${expectedPath}>`) && links.includes(`rel=\"${expectedRel}\"`);
+}
+
+async function checkManifestMethodContract() {
+  const manifestUrl = `${BASE_URL}/api/manifest`;
+  let head;
+  try {
+    head = await fetchWithTimeout(manifestUrl, { method: "HEAD", headers: { accept: "application/json" } });
+  } catch (error) {
+    fail(`/api/manifest HEAD ${error.message}`);
+    return;
+  }
+  if (head.status !== 200) fail(`/api/manifest HEAD returned ${head.status}, expected 200`);
+  if (header(head, "allow") !== "GET, HEAD") fail(`/api/manifest HEAD Allow=${header(head, "allow")} expected GET, HEAD`);
+  if (!headerIncludesLink(head, "/tools", "help")) fail('/api/manifest HEAD missing Link rel="help" to /tools');
+  if (!headerIncludesLink(head, "/tools.llms.txt", "alternate")) fail('/api/manifest HEAD missing Link rel="alternate" to /tools.llms.txt');
+  if (!headerIncludesLink(head, "/.well-known/mcp.json", "service-desc")) fail('/api/manifest HEAD missing Link rel="service-desc" to MCP server card');
+  const headBody = await head.text();
+  if (headBody.length) fail(`/api/manifest HEAD returned a body (${headBody.length} bytes)`);
+
+  let post;
+  let postText = "";
+  try {
+    post = await fetchWithTimeout(manifestUrl, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: "{}",
+    });
+    postText = await readBoundedText(post);
+  } catch (error) {
+    fail(`/api/manifest POST ${error.message}`);
+    return;
+  }
+  if (post.status !== 405) fail(`/api/manifest POST returned ${post.status}, expected 405 method_not_allowed`);
+  if (header(post, "allow") !== "GET, HEAD") fail(`/api/manifest POST Allow=${header(post, "allow")} expected GET, HEAD`);
+  const payload = parseJsonMaybe(postText);
+  if ((payload?.error ?? payload?.code) !== "method_not_allowed") {
+    fail(`/api/manifest POST did not return method_not_allowed JSON: ${postText.slice(0, 160)}`);
+  }
+}
+
 async function postJsonRpc(method, params = {}, id = 1) {
   let response;
   try {
@@ -595,6 +638,7 @@ try {
   fail(`/api/manifest ${error.message}`);
   manifest = { toolsBySlug: {}, stats: {} };
 }
+await checkManifestMethodContract();
 const toolsBySlug = manifest.toolsBySlug || {};
 const localSlugs = new Set(locals.map((row) => row.slug));
 const manifestSlugs = new Set(Object.keys(toolsBySlug));
