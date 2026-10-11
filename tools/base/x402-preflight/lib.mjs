@@ -337,12 +337,46 @@ function paymentChallengeConsistency(headers, json) {
   };
 }
 
-function evaluateX402V2Protocol({ status, json, headers, requirements, normalized, challengeConsistency }) {
+function resourceObjectFromPayload(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value.resource && typeof value.resource === "object" && !Array.isArray(value.resource) ? value.resource : null;
+}
+
+function evaluateChallengeResource(label, resource, endpointUrl, probeMethod) {
+  const failures = [];
+  const expectedUrl = endpointUrl.toString();
+  const expectedMethod = String(probeMethod || "GET").toUpperCase();
+  if (!resource) {
+    failures.push(`${label} missing top-level x402 v2 resource object`);
+    return { label, present: false, failures };
+  }
+  const method = typeof resource.method === "string" ? resource.method.toUpperCase() : null;
+  if (resource.type !== "http") failures.push(`${label} resource.type is not http`);
+  if (resource.url !== expectedUrl) failures.push(`${label} resource.url does not match probed endpoint`);
+  if (!method) failures.push(`${label} resource.method is missing`);
+  else if (method !== expectedMethod) failures.push(`${label} resource.method does not match probed method`);
+  return {
+    label,
+    present: true,
+    type: resource.type ?? null,
+    url: resource.url ?? null,
+    method: method ?? null,
+    failures,
+  };
+}
+
+function evaluateX402V2Protocol({ status, json, headers, requirements, normalized, challengeConsistency, endpointUrl, probeMethod }) {
   const failures = [];
   const warnings = [];
   const versionHeader = pickHeader(headers, "x-402-version");
+  const primaryHeaderPayload = pickHeader(headers, "payment-required");
+  const primaryHeaderJson = parseJsonOrBase64Json(primaryHeaderPayload);
   const payloadVersion = challengeVersionFromPayload(json);
   const accepts = Array.isArray(json?.accepts) ? json.accepts : null;
+  const resourceChecks = [
+    evaluateChallengeResource("payment-required header", resourceObjectFromPayload(primaryHeaderJson), endpointUrl, probeMethod),
+    evaluateChallengeResource("402 body", resourceObjectFromPayload(json), endpointUrl, probeMethod),
+  ];
 
   if (status !== 402) warnings.push("response status is not 402; strict x402 payment negotiation may not apply");
   if (!challengeConsistency.primaryHeaderPresent) failures.push("missing payment-required header");
@@ -354,6 +388,7 @@ function evaluateX402V2Protocol({ status, json, headers, requirements, normalize
   if (!Array.isArray(accepts) || accepts.length === 0) failures.push("body is missing non-empty accepts[]");
   if (!Array.isArray(requirements) || requirements.length === 0) failures.push("no payment requirements parsed from header/body");
   if (!challengeConsistency.consistent) failures.push(...challengeConsistency.mismatches.map(m => `challenge consistency: ${m}`));
+  for (const check of resourceChecks) failures.push(...check.failures);
 
   normalized.forEach((req, index) => {
     if (req.scheme !== "exact") failures.push(`accepts[${index}].scheme is not exact`);
@@ -395,6 +430,12 @@ function evaluateX402V2Protocol({ status, json, headers, requirements, normalize
       topLevelX402Version: payloadVersion == null ? null : Number(payloadVersion),
       acceptsArray: Array.isArray(accepts),
       acceptsCount: Array.isArray(accepts) ? accepts.length : 0,
+    },
+    requiredResource: {
+      expectedUrl: endpointUrl.toString(),
+      expectedMethod: String(probeMethod || "GET").toUpperCase(),
+      header: resourceChecks[0],
+      body: resourceChecks[1],
     },
     note: verdict === "pass"
       ? "strict x402 v2 wire checks passed; still bind signer caps, recipient, resource, network, and asset before retry"
@@ -842,6 +883,8 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
     requirements,
     normalized,
     challengeConsistency,
+    endpointUrl: url,
+    probeMethod,
   });
   const warnings = [];
   if (normalized.some(r => r.scheme && r.scheme !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
