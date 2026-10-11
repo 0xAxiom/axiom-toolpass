@@ -164,7 +164,7 @@ export const tool = {
     x402: {
       usdc: "0.03",
       payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
-      network: "base",
+      network: "eip155:8453",
       description: "Recent Base ERC-20 approval audit with live allowance verification.",
     },
     pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },

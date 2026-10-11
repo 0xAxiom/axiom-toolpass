@@ -165,6 +165,9 @@ for (const lane of fs.readdirSync(TOOLS)) {
         violations.push(`${lane}/${slug}/route.mjs: Surface B pricing descriptors are fixed-price-only until explicit metered/upto adapter support lands`);
       }
     }
+    if (/pricing\s*:\s*\{[\s\S]*?x402\s*:\s*\{[\s\S]*?network\s*:\s*["']base["']/m.test(src)) {
+      violations.push(`${lane}/${slug}/route.mjs: x402 pricing.network must use CAIP-2 eip155:8453, not legacy base`);
+    }
 
     if (hasYaml) {
       const yaml = fs.readFileSync(yamlPath, "utf8");
@@ -229,6 +232,9 @@ const runtimeSentinelChecks = [
       "!cheapestCompatibleNearExpiry",
       "pathFromResource",
       "resourcePathDrift",
+      "receiverAuthorizer",
+      "receiverAuthorizerDrift",
+      "multiple receiverAuthorizer values were present",
     ],
   },
 ];
@@ -712,8 +718,8 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
     }
   }
-  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
-    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple or untrusted payTo recipients from allow to review");
+  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
+    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo or drifting receiverAuthorizer values from allow to review");
   }
   for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols"]) {
     if (!lib.includes(guard)) {
@@ -725,7 +731,7 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: payment requirements must normalize chainId/chain_id network hints via ${JSON.stringify(guard)}`);
     }
   }
-  for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes", "responseIntegrityIncomplete", "response-integrity metadata must be complete before signing", "hasExplicitMaxUsdc", "explicit maxUsdc spend ceiling is required before any allow decision", "amountAliasMismatch", "conflicting amount and maxAmountRequired fields", "recipientTrustEvidence", "unknownRecipients", "not in the trusted receiver set", "known Axiom Tool Pass treasury payTo"]) {
+  for (const guard of ["signerCalled: false", "paymentSubmitted: false", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview", "do_not_invoke_signer_until_verdict_changes", "responseIntegrityIncomplete", "response-integrity metadata must be complete before signing", "hasExplicitMaxUsdc", "explicit maxUsdc spend ceiling is required before any allow decision", "amountAliasMismatch", "conflicting amount and maxAmountRequired fields", "recipientTrustEvidence", "recipientEvidence", "knownReceiverEvidence", "unknownRecipients", "not in the trusted receiver set", "known Axiom Tool Pass treasury payTo", "known receiver evidence", "canonical recipient used by clawbots.org Tool Pass x402 envelopes", "unknown receiver; require caller review"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing no-signer evidence missing ${JSON.stringify(guard)}`);
     }
