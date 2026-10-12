@@ -485,6 +485,8 @@ export function guardX402Cost(input = {}) {
   const resourcePaths = [...new Set(requirements.map(r => r.resourcePath).filter(Boolean).map(String))];
   const recipientDrift = recipients.length > 1;
   const receiverAuthorizerDrift = receiverAuthorizers.length > 1;
+  const receiverAuthorizerPresent = receiverAuthorizers.length > 0;
+  const receiverAuthorizerExplicitlyUnbound = receiverAuthorizerPresent;
   const resourceHostDrift = resourceHosts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
@@ -508,6 +510,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.invalidTimingWindow === true)) warnings.push("one or more requirements have validAfter greater than or equal to expiresAt");
   if (recipientDrift) warnings.push("multiple payTo recipients were present");
   if (receiverAuthorizerDrift) warnings.push("multiple receiverAuthorizer values were present");
+  if (receiverAuthorizerExplicitlyUnbound) warnings.push("receiverAuthorizer is present; callers must explicitly bind the intended receiver authorizer before signing");
   if (recipientTrust.unknownRecipients.length > 0) warnings.push("one or more payTo recipients are not in the trusted receiver set");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
@@ -520,7 +523,7 @@ export function guardX402Cost(input = {}) {
   if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrust.allRecipientsTrusted && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete, recipientTrust });
@@ -562,6 +565,7 @@ export function guardX402Cost(input = {}) {
       receiverAuthorizerCount: receiverAuthorizers.length,
       receiverAuthorizers,
       receiverAuthorizerDrift,
+      receiverAuthorizerExplicitlyUnbound,
       recipientTrust,
       resourceProtocols,
       resourceHosts,
