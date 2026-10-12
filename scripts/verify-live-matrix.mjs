@@ -210,8 +210,53 @@ function checkMcpPaymentMeta(slug, manifestTool, result) {
   if (challengeHeaders.primary !== "payment-required" || challengeHeaders.legacyMirror !== "x-payment-required" || challengeHeaders.version !== "x-402-version") {
     fail(`/api/mcp tools/call ${slug} payment meta missing header-native challenge names`);
   }
-  if (!parseBase64JsonMaybe(challengeHeaders.paymentRequired)) {
+  if (challengeHeaders.x402Version !== "2") {
+    fail(`/api/mcp tools/call ${slug} payment meta x-402-version header value ${challengeHeaders.x402Version}`);
+  }
+  if (challengeHeaders.paymentRequired && challengeHeaders.xPaymentRequired && challengeHeaders.paymentRequired !== challengeHeaders.xPaymentRequired) {
+    fail(`/api/mcp tools/call ${slug} payment meta payment-required and x-payment-required header mirrors differ`);
+  }
+  const headerEnvelope = parseBase64JsonMaybe(challengeHeaders.paymentRequired);
+  if (!headerEnvelope) {
     fail(`/api/mcp tools/call ${slug} payment meta paymentRequired header is not parseable base64 JSON`);
+  } else {
+    if (headerEnvelope.x402Version !== 2 && headerEnvelope.version !== 2) {
+      fail(`/api/mcp tools/call ${slug} payment meta paymentRequired x402Version/version is not 2`);
+    }
+    const resource = headerEnvelope.resource;
+    const expectedResource = manifestTool.access?.x402?.resource ?? `${BASE_URL}/api/tools/${slug}`;
+    // /api/mcp tools/call proxies into the REST adapter with POST JSON even
+    // when the public catalog also offers a GET first-use example. The payment
+    // challenge must bind the method the MCP proxy will retry, not a separate
+    // human catalog shortcut.
+    const expectedMethod = "POST";
+    const resourceMethod = typeof resource?.method === "string" ? resource.method.toUpperCase() : null;
+    if (!resource || typeof resource !== "object") {
+      fail(`/api/mcp tools/call ${slug} payment meta paymentRequired missing top-level x402 v2 resource object`);
+    } else {
+      if (resource.type !== "http") fail(`/api/mcp tools/call ${slug} payment meta paymentRequired resource.type ${resource.type} is not http`);
+      if (resource.url !== expectedResource) fail(`/api/mcp tools/call ${slug} payment meta paymentRequired resource.url ${resource.url} does not match manifest ${expectedResource}`);
+      if (resourceMethod !== expectedMethod) fail(`/api/mcp tools/call ${slug} payment meta paymentRequired resource.method ${resource?.method} does not match MCP proxy retry method ${expectedMethod}`);
+    }
+    const headerAccepts = pickAccepts(headerEnvelope);
+    if (!headerAccepts.length) {
+      fail(`/api/mcp tools/call ${slug} payment meta paymentRequired missing accepts[]`);
+    }
+    if (accepts.length && headerAccepts.length && accepts.length !== headerAccepts.length) {
+      fail(`/api/mcp tools/call ${slug} payment meta paymentRequired accepts length ${headerAccepts.length} does not match _meta accepts length ${accepts.length}`);
+    }
+    for (const [index, requirement] of headerAccepts.entries()) {
+      checkPaymentRequirement(slug, manifestTool, requirement, `/api/mcp tools/call paymentRequired accepts[${index}]`);
+      const metaRequirement = accepts[index];
+      if (!metaRequirement) continue;
+      for (const field of ["scheme", "network", "maxAmountRequired", "resource", "asset", "payTo", "amount"]) {
+        const headerValue = field === "payTo" || field === "asset" ? normalizeAddress(requirement[field]) : normalizeAmount(requirement[field]);
+        const metaValue = field === "payTo" || field === "asset" ? normalizeAddress(metaRequirement[field]) : normalizeAmount(metaRequirement[field]);
+        if (headerValue !== metaValue) {
+          fail(`/api/mcp tools/call ${slug} payment meta accepts[${index}].${field} ${metaRequirement[field]} does not match paymentRequired header ${requirement[field]}`);
+        }
+      }
+    }
   }
 }
 
