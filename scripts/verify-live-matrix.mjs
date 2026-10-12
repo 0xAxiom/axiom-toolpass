@@ -161,6 +161,62 @@ async function checkManifestMethodContract() {
   }
 }
 
+async function checkMcpMethodContract() {
+  const mcpUrl = `${BASE_URL}/api/mcp`;
+  let head;
+  try {
+    head = await fetchWithTimeout(mcpUrl, { method: "HEAD", headers: { accept: "application/json" } });
+  } catch (error) {
+    fail(`/api/mcp HEAD ${error.message}`);
+    return;
+  }
+  if (head.status !== 200) fail(`/api/mcp HEAD returned ${head.status}, expected 200`);
+  if (header(head, "allow") !== "GET, HEAD, POST, OPTIONS") fail(`/api/mcp HEAD Allow=${header(head, "allow")} expected GET, HEAD, POST, OPTIONS`);
+  if (!headerIncludesLink(head, "/tools", "help")) fail('/api/mcp HEAD missing Link rel="help" to /tools');
+  if (!headerIncludesLink(head, "/tools.llms.txt", "alternate")) fail('/api/mcp HEAD missing Link rel="alternate" to /tools.llms.txt');
+  if (!headerIncludesLink(head, "/api/manifest", "service-desc")) fail('/api/mcp HEAD missing Link rel="service-desc" to /api/manifest');
+  if (!headerIncludesLink(head, "/.well-known/mcp.json", "service-desc")) fail('/api/mcp HEAD missing Link rel="service-desc" to MCP server card');
+  if (String(header(head, "access-control-allow-headers") || "").toLowerCase().includes("x-pass-holder")) {
+    fail("/api/mcp HEAD advertises deprecated x-pass-holder CORS header");
+  }
+  const headBody = await head.text();
+  if (headBody.length) fail(`/api/mcp HEAD returned a body (${headBody.length} bytes)`);
+
+  let options;
+  try {
+    options = await fetchWithTimeout(mcpUrl, { method: "OPTIONS", headers: { accept: "application/json" } });
+  } catch (error) {
+    fail(`/api/mcp OPTIONS ${error.message}`);
+    return;
+  }
+  const optionsBody = await options.text();
+  if (options.status !== 204) fail(`/api/mcp OPTIONS returned ${options.status}, expected 204`);
+  if (header(options, "allow") !== "GET, HEAD, POST, OPTIONS") fail(`/api/mcp OPTIONS Allow=${header(options, "allow")} expected GET, HEAD, POST, OPTIONS`);
+  if (!String(header(options, "access-control-allow-headers") || "").includes("payment-signature")) {
+    fail("/api/mcp OPTIONS missing payment-signature CORS header");
+  }
+  if (String(header(options, "access-control-allow-headers") || "").toLowerCase().includes("x-pass-holder")) {
+    fail("/api/mcp OPTIONS advertises deprecated x-pass-holder CORS header");
+  }
+  if (optionsBody.length) fail(`/api/mcp OPTIONS returned a body (${optionsBody.length} bytes)`);
+
+  let wrongMethod;
+  let wrongMethodText = "";
+  try {
+    wrongMethod = await fetchWithTimeout(mcpUrl, { method: "PUT", headers: { accept: "application/json" }, body: "{}" });
+    wrongMethodText = await readBoundedText(wrongMethod);
+  } catch (error) {
+    fail(`/api/mcp PUT ${error.message}`);
+    return;
+  }
+  if (wrongMethod.status !== 405) fail(`/api/mcp PUT returned ${wrongMethod.status}, expected 405 method_not_allowed`);
+  if (header(wrongMethod, "allow") !== "GET, HEAD, POST, OPTIONS") fail(`/api/mcp PUT Allow=${header(wrongMethod, "allow")} expected GET, HEAD, POST, OPTIONS`);
+  const payload = parseJsonMaybe(wrongMethodText);
+  if ((payload?.error ?? payload?.code) !== "method_not_allowed") {
+    fail(`/api/mcp PUT did not return method_not_allowed JSON: ${wrongMethodText.slice(0, 160)}`);
+  }
+}
+
 async function postJsonRpc(method, params = {}, id = 1) {
   let response;
   try {
@@ -720,6 +776,7 @@ try {
   manifest = { toolsBySlug: {}, stats: {} };
 }
 await checkManifestMethodContract();
+await checkMcpMethodContract();
 const toolsBySlug = manifest.toolsBySlug || {};
 const localSlugs = new Set(locals.map((row) => row.slug));
 const manifestSlugs = new Set(Object.keys(toolsBySlug));
