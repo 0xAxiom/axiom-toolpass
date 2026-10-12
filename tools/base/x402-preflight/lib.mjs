@@ -642,6 +642,8 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     expected.resourceHost == null || expected.resourceHost === "" ? null : "resourceHost",
     expected.resourcePath == null || expected.resourcePath === "" ? null : "resourcePath",
   ].filter(Boolean);
+  const explicitResourceBinding = explicitExpectationKeys.includes("resource")
+    || (explicitExpectationKeys.includes("resourceHost") && explicitExpectationKeys.includes("resourcePath"));
 
   if (expected.maxUsdc != null && (!Number.isFinite(maxUsdc) || maxUsdc < 0)) {
     failures.push("expected.maxUsdc must be a non-negative number");
@@ -650,6 +652,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     warnings.push("expected.maxUsdc is required before any signer path is allowed");
   }
   if (!expectedPayTo) warnings.push("expected.payTo is required before any signer path is allowed");
+  if (!explicitResourceBinding) warnings.push("expected.resource or both expected.resourceHost and expected.resourcePath are required before any signer path is allowed; defaults from the probed URL are evidence only");
   if (!expectedResourceHost) warnings.push("expected.resourceHost or expected.resource is required before any signer path is allowed");
   if (!expectedResourcePath) warnings.push("expected.resourcePath or expected.resource is required before any signer path is allowed");
   if (explicitExpectationKeys.length === 0) {
@@ -714,7 +717,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   const verdict = failures.length > 0 ? "fail" : warnings.length > 0 ? "review" : "pass";
   return {
     verdict,
-    mayInvokeSigner: verdict === "pass",
+    mayInvokeSigner: verdict === "pass" && explicitResourceBinding,
     expected: {
       maxUsdc: maxUsdc == null || !Number.isFinite(maxUsdc) ? null : maxUsdc,
       network: expectedNetwork,
