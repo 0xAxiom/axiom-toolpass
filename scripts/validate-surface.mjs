@@ -235,6 +235,8 @@ const runtimeSentinelChecks = [
       "receiverAuthorizer",
       "receiverAuthorizerDrift",
       "multiple receiverAuthorizer values were present",
+      "receiverAuthorizerExplicitlyUnbound",
+      "callers must explicitly bind the intended receiver authorizer before signing",
     ],
   },
 ];
@@ -299,8 +301,14 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("_meta[\"x402/payment\"]")
     || !liveMatrix.includes("paidSentinelSlug = \"gas-oracle\"")
     || !liveMatrix.includes("did not return isError:true for unauthenticated paid call")
-    || !liveMatrix.includes("payment meta paymentRequired header is not parseable base64 JSON")) {
-    violations.push("scripts/verify-live-matrix.mjs: live verifier must call a representative paid MCP tool and assert structured _meta[\"x402/payment\"] with isError:true, gas-oracle endpoint binding, accepts[] requirement fields, and parseable base64 payment-required header metadata");
+    || !liveMatrix.includes("payment meta paymentRequired header is not parseable base64 JSON")
+    || !liveMatrix.includes("payment meta payment-required and x-payment-required header mirrors differ")
+    || !liveMatrix.includes("payment meta paymentRequired missing top-level x402 v2 resource object")
+    || !liveMatrix.includes("The payment")
+    || !liveMatrix.includes("method the MCP proxy will retry")
+    || !liveMatrix.includes("does not match MCP proxy retry method")
+    || !liveMatrix.includes("payment meta accepts[${index}].${field}")) {
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must call a representative paid MCP tool and assert structured _meta[\"x402/payment\"] with isError:true, gas-oracle endpoint binding, accepts[] requirement fields, mirrored base64 payment-required headers, x402 v2 resource metadata, POST method binding for the MCP proxy retry path, and field parity between _meta accepts[] and the decoded challenge header");
   }
 }
 
@@ -740,8 +748,8 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
     }
   }
-  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
-    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo or drifting receiverAuthorizer values from allow to review");
+  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
+    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo, drifting receiverAuthorizer, or unbound receiverAuthorizer values from allow to review");
   }
   for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols"]) {
     if (!lib.includes(guard)) {
