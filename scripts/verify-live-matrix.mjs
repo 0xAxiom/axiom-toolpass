@@ -118,6 +118,49 @@ async function fetchJson(url) {
   }
 }
 
+function headerIncludesLink(response, expectedPath, expectedRel) {
+  const links = response.headers.get("link") || "";
+  return links.includes(`<${expectedPath}>`) && links.includes(`rel=\"${expectedRel}\"`);
+}
+
+async function checkManifestMethodContract() {
+  const manifestUrl = `${BASE_URL}/api/manifest`;
+  let head;
+  try {
+    head = await fetchWithTimeout(manifestUrl, { method: "HEAD", headers: { accept: "application/json" } });
+  } catch (error) {
+    fail(`/api/manifest HEAD ${error.message}`);
+    return;
+  }
+  if (head.status !== 200) fail(`/api/manifest HEAD returned ${head.status}, expected 200`);
+  if (header(head, "allow") !== "GET, HEAD") fail(`/api/manifest HEAD Allow=${header(head, "allow")} expected GET, HEAD`);
+  if (!headerIncludesLink(head, "/tools", "help")) fail('/api/manifest HEAD missing Link rel="help" to /tools');
+  if (!headerIncludesLink(head, "/tools.llms.txt", "alternate")) fail('/api/manifest HEAD missing Link rel="alternate" to /tools.llms.txt');
+  if (!headerIncludesLink(head, "/.well-known/mcp.json", "service-desc")) fail('/api/manifest HEAD missing Link rel="service-desc" to MCP server card');
+  const headBody = await head.text();
+  if (headBody.length) fail(`/api/manifest HEAD returned a body (${headBody.length} bytes)`);
+
+  let post;
+  let postText = "";
+  try {
+    post = await fetchWithTimeout(manifestUrl, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: "{}",
+    });
+    postText = await readBoundedText(post);
+  } catch (error) {
+    fail(`/api/manifest POST ${error.message}`);
+    return;
+  }
+  if (post.status !== 405) fail(`/api/manifest POST returned ${post.status}, expected 405 method_not_allowed`);
+  if (header(post, "allow") !== "GET, HEAD") fail(`/api/manifest POST Allow=${header(post, "allow")} expected GET, HEAD`);
+  const payload = parseJsonMaybe(postText);
+  if ((payload?.error ?? payload?.code) !== "method_not_allowed") {
+    fail(`/api/manifest POST did not return method_not_allowed JSON: ${postText.slice(0, 160)}`);
+  }
+}
+
 async function postJsonRpc(method, params = {}, id = 1) {
   let response;
   try {
@@ -143,6 +186,33 @@ async function postJsonRpc(method, params = {}, id = 1) {
   if (payload.jsonrpc !== "2.0") fail(`/api/mcp ${method} response missing jsonrpc=2.0`);
   if (payload.error) fail(`/api/mcp ${method} returned JSON-RPC error: ${JSON.stringify(payload.error).slice(0, 240)}`);
   return payload.result || null;
+}
+
+function checkMcpPaymentMeta(slug, manifestTool, result) {
+  if (!result?.isError) {
+    fail(`/api/mcp tools/call ${slug} did not return isError:true for unauthenticated paid call`);
+  }
+  const payment = result?._meta?.["x402/payment"];
+  if (!payment || typeof payment !== "object") {
+    fail(`/api/mcp tools/call ${slug} missing structured _meta["x402/payment"]`);
+    return;
+  }
+  if (payment.tool !== slug) fail(`/api/mcp tools/call ${slug} payment meta tool=${payment.tool}`);
+  if (payment.endpoint !== `${BASE_URL}/api/tools/${slug}`) {
+    fail(`/api/mcp tools/call ${slug} payment meta endpoint=${payment.endpoint}`);
+  }
+  if (payment.status !== 402) fail(`/api/mcp tools/call ${slug} payment meta status=${payment.status}`);
+  if (payment.x402Version !== 2) fail(`/api/mcp tools/call ${slug} payment meta x402Version=${payment.x402Version}`);
+  const accepts = Array.isArray(payment.accepts) ? payment.accepts : [];
+  if (!accepts.length) fail(`/api/mcp tools/call ${slug} payment meta missing accepts[]`);
+  accepts.forEach((requirement, index) => checkPaymentRequirement(slug, manifestTool, requirement, `/api/mcp tools/call _meta["x402/payment"].accepts[${index}]`));
+  const challengeHeaders = payment.challengeHeaders || {};
+  if (challengeHeaders.primary !== "payment-required" || challengeHeaders.legacyMirror !== "x-payment-required" || challengeHeaders.version !== "x-402-version") {
+    fail(`/api/mcp tools/call ${slug} payment meta missing header-native challenge names`);
+  }
+  if (!parseBase64JsonMaybe(challengeHeaders.paymentRequired)) {
+    fail(`/api/mcp tools/call ${slug} payment meta paymentRequired header is not parseable base64 JSON`);
+  }
 }
 
 function exampleUrl(call) {
@@ -476,6 +546,15 @@ async function checkMcpSurface(manifest, localSlugs) {
       }
     }
   }
+
+  const paidSentinelSlug = "gas-oracle";
+  const paidSentinel = manifest.toolsBySlug?.[paidSentinelSlug];
+  if (!paidSentinel?.access?.x402) {
+    fail(`/api/mcp paid-call sentinel ${paidSentinelSlug} missing x402 manifest metadata`);
+  } else {
+    const callResult = await postJsonRpc("tools/call", { name: paidSentinelSlug, arguments: {} }, 103);
+    if (callResult) checkMcpPaymentMeta(paidSentinelSlug, paidSentinel, callResult);
+  }
 }
 
 async function probeRoute(slug, manifestTool) {
@@ -595,6 +674,7 @@ try {
   fail(`/api/manifest ${error.message}`);
   manifest = { toolsBySlug: {}, stats: {} };
 }
+await checkManifestMethodContract();
 const toolsBySlug = manifest.toolsBySlug || {};
 const localSlugs = new Set(locals.map((row) => row.slug));
 const manifestSlugs = new Set(Object.keys(toolsBySlug));
