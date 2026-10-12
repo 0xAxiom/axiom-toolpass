@@ -287,6 +287,21 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("missing local slug ${slug}")) {
     violations.push("scripts/verify-live-matrix.mjs: live verifier must check human and agent discovery surfaces (/tools, /tools.llms.txt, /skill.md) for every local deployable slug and manifest total");
   }
+  if (!liveMatrix.includes("checkManifestMethodContract")
+    || !liveMatrix.includes("/api/manifest HEAD returned")
+    || !liveMatrix.includes("/api/manifest POST returned")
+    || !liveMatrix.includes("method_not_allowed")
+    || !liveMatrix.includes("rel=\"service-desc\"")) {
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/manifest GET-adjacent method contract with HEAD no body, GET/HEAD Allow headers, discovery Link headers, and POST 405 method_not_allowed JSON");
+  }
+  if (!liveMatrix.includes("checkMcpPaymentMeta")
+    || !liveMatrix.includes("tools/call")
+    || !liveMatrix.includes("_meta[\"x402/payment\"]")
+    || !liveMatrix.includes("paidSentinelSlug = \"gas-oracle\"")
+    || !liveMatrix.includes("did not return isError:true for unauthenticated paid call")
+    || !liveMatrix.includes("payment meta paymentRequired header is not parseable base64 JSON")) {
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must call a representative paid MCP tool and assert structured _meta[\"x402/payment\"] with isError:true, gas-oracle endpoint binding, accepts[] requirement fields, and parseable base64 payment-required header metadata");
+  }
 }
 
 const docDriftChecks = [
