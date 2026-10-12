@@ -188,6 +188,33 @@ async function postJsonRpc(method, params = {}, id = 1) {
   return payload.result || null;
 }
 
+function checkMcpPaymentMeta(slug, manifestTool, result) {
+  if (!result?.isError) {
+    fail(`/api/mcp tools/call ${slug} did not return isError:true for unauthenticated paid call`);
+  }
+  const payment = result?._meta?.["x402/payment"];
+  if (!payment || typeof payment !== "object") {
+    fail(`/api/mcp tools/call ${slug} missing structured _meta["x402/payment"]`);
+    return;
+  }
+  if (payment.tool !== slug) fail(`/api/mcp tools/call ${slug} payment meta tool=${payment.tool}`);
+  if (payment.endpoint !== `${BASE_URL}/api/tools/${slug}`) {
+    fail(`/api/mcp tools/call ${slug} payment meta endpoint=${payment.endpoint}`);
+  }
+  if (payment.status !== 402) fail(`/api/mcp tools/call ${slug} payment meta status=${payment.status}`);
+  if (payment.x402Version !== 2) fail(`/api/mcp tools/call ${slug} payment meta x402Version=${payment.x402Version}`);
+  const accepts = Array.isArray(payment.accepts) ? payment.accepts : [];
+  if (!accepts.length) fail(`/api/mcp tools/call ${slug} payment meta missing accepts[]`);
+  accepts.forEach((requirement, index) => checkPaymentRequirement(slug, manifestTool, requirement, `/api/mcp tools/call _meta["x402/payment"].accepts[${index}]`));
+  const challengeHeaders = payment.challengeHeaders || {};
+  if (challengeHeaders.primary !== "payment-required" || challengeHeaders.legacyMirror !== "x-payment-required" || challengeHeaders.version !== "x-402-version") {
+    fail(`/api/mcp tools/call ${slug} payment meta missing header-native challenge names`);
+  }
+  if (!parseBase64JsonMaybe(challengeHeaders.paymentRequired)) {
+    fail(`/api/mcp tools/call ${slug} payment meta paymentRequired header is not parseable base64 JSON`);
+  }
+}
+
 function exampleUrl(call) {
   if (call?.example?.url) return call.example.url;
   return call?.endpoint;
@@ -518,6 +545,15 @@ async function checkMcpSurface(manifest, localSlugs) {
         fail(`${slug}: MCP x402 maxAmountRequired ${pricing.maxAmountRequired} does not match manifest ${manifestTool.access.x402.maxAmountRequired}`);
       }
     }
+  }
+
+  const paidSentinelSlug = "gas-oracle";
+  const paidSentinel = manifest.toolsBySlug?.[paidSentinelSlug];
+  if (!paidSentinel?.access?.x402) {
+    fail(`/api/mcp paid-call sentinel ${paidSentinelSlug} missing x402 manifest metadata`);
+  } else {
+    const callResult = await postJsonRpc("tools/call", { name: paidSentinelSlug, arguments: {} }, 103);
+    if (callResult) checkMcpPaymentMeta(paidSentinelSlug, paidSentinel, callResult);
   }
 }
 
