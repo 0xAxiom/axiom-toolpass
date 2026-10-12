@@ -235,6 +235,8 @@ const runtimeSentinelChecks = [
       "receiverAuthorizer",
       "receiverAuthorizerDrift",
       "multiple receiverAuthorizer values were present",
+      "receiverAuthorizerExplicitlyUnbound",
+      "callers must explicitly bind the intended receiver authorizer before signing",
     ],
   },
 ];
@@ -746,8 +748,8 @@ if (fs.existsSync(costGuardLibPath)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: response-integrity parser must preserve ${JSON.stringify(guard)}`);
     }
   }
-  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
-    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo or drifting receiverAuthorizer values from allow to review");
+  if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
+    violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo, drifting receiverAuthorizer, or unbound receiverAuthorizer values from allow to review");
   }
   for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols"]) {
     if (!lib.includes(guard)) {
