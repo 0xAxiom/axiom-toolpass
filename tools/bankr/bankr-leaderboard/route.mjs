@@ -111,7 +111,7 @@ export const tool = {
   rateLimits: { perIp: { rpm: 60 }, perWallet: { rpm: 600 } },
 
   cache: {
-    keyFields:  ["timeframe", "sortBy", "limit"],
+    keyFields:  ["timeframe", "sort", "limit"],
     ttlMs:      300_000,
     cdnMaxAge:  300,
     cdnSMaxAge: 300,
