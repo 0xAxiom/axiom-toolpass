@@ -320,6 +320,16 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("payment meta accepts[${index}].${field}")) {
     violations.push("scripts/verify-live-matrix.mjs: live verifier must call a representative paid MCP tool and assert structured _meta[\"x402/payment\"] with isError:true, gas-oracle endpoint binding, accepts[] requirement fields, mirrored base64 payment-required headers, x402 v2 resource metadata, POST method binding for the MCP proxy retry path, and field parity between _meta accepts[] and the decoded challenge header");
   }
+  if (!liveMatrix.includes("MCP _meta axiom/manifest mismatch")
+    || !liveMatrix.includes("MCP annotations.readOnlyHint is not true")
+    || !liveMatrix.includes("MCP x402 asset")
+    || !liveMatrix.includes("MCP x402 amount")
+    || !liveMatrix.includes("legacyPaymentAuthorization")
+    || !liveMatrix.includes("facilitator provider/url/verify/settle metadata")
+    || !liveMatrix.includes("MCP Tool Pass network")
+    || !liveMatrix.includes("Authorization: SIWE <base64url(message)>.<0xsignature>")) {
+    violations.push("scripts/verify-live-matrix.mjs: live MCP tools/list verifier must bind per-tool manifest URLs, read-only annotations, x402 asset/amount/max/facilitator/legacy header metadata, and Tool Pass SIWE network/contract/header metadata to aggregate manifest data");
+  }
 }
 
 const docDriftChecks = [
