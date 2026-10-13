@@ -637,13 +637,38 @@ async function checkMcpSurface(manifest, localSlugs) {
     if (!mcpTool.outputSchema || mcpTool.outputSchema.type !== "object") fail(`${slug}: MCP tool missing object outputSchema`);
     const meta = mcpTool._meta || {};
     if (meta["axiom/endpoint"] !== `${BASE_URL}/api/tools/${slug}`) fail(`${slug}: MCP _meta axiom/endpoint mismatch: ${meta["axiom/endpoint"]}`);
+    if (meta["axiom/manifest"] !== `${BASE_URL}/.well-known/ai-tool/${slug}.json`) fail(`${slug}: MCP _meta axiom/manifest mismatch: ${meta["axiom/manifest"]}`);
     if (meta["erc8257/toolId"] !== manifestTool?.onChain?.toolId) fail(`${slug}: MCP _meta erc8257/toolId ${meta["erc8257/toolId"]} does not match manifest ${manifestTool?.onChain?.toolId}`);
+    if (mcpTool.annotations?.readOnlyHint !== true) fail(`${slug}: MCP annotations.readOnlyHint is not true`);
+    if (mcpTool.annotations?.destructiveHint !== false) fail(`${slug}: MCP annotations.destructiveHint is not false`);
+    if (mcpTool.annotations?.idempotentHint !== true) fail(`${slug}: MCP annotations.idempotentHint is not true`);
     if (manifestTool?.access?.x402) {
       const pricing = meta["x402/pricing"] || {};
       if (pricing.network !== "eip155:8453") fail(`${slug}: MCP x402 pricing network ${pricing.network} is not eip155:8453`);
       if (pricing.paymentAuthorization !== "payment-signature") fail(`${slug}: MCP x402 pricing missing payment-signature retry transport`);
+      if (pricing.legacyPaymentAuthorization !== "x-payment") fail(`${slug}: MCP x402 pricing missing legacy x-payment compatibility note`);
+      if (normalizePaymentAsset(pricing.asset) !== normalizePaymentAsset(manifestTool.access.x402.asset)) {
+        fail(`${slug}: MCP x402 asset ${pricing.asset} does not match manifest ${manifestTool.access.x402.asset}`);
+      }
+      if (normalizeAmount(pricing.amount) !== normalizeAmount(manifestTool.access.x402.amount)) {
+        fail(`${slug}: MCP x402 amount ${pricing.amount} does not match manifest ${manifestTool.access.x402.amount}`);
+      }
       if (normalizeAmount(pricing.maxAmountRequired) !== normalizeAmount(manifestTool.access.x402.maxAmountRequired)) {
         fail(`${slug}: MCP x402 maxAmountRequired ${pricing.maxAmountRequired} does not match manifest ${manifestTool.access.x402.maxAmountRequired}`);
+      }
+      const facilitator = pricing.facilitator || {};
+      if (!facilitator.provider || !facilitator.url || facilitator.verifyPath !== "/verify" || facilitator.settlePath !== "/settle") {
+        fail(`${slug}: MCP x402 pricing missing facilitator provider/url/verify/settle metadata`);
+      }
+    }
+    if (manifestTool?.access?.toolPass) {
+      const toolPass = meta["toolPass/access"] || {};
+      if (toolPass.network !== "eip155:8453") fail(`${slug}: MCP Tool Pass network ${toolPass.network} is not eip155:8453`);
+      if (normalizeAddress(toolPass.contract) !== normalizeAddress(manifestTool.access.toolPass.contract)) {
+        fail(`${slug}: MCP Tool Pass contract ${toolPass.contract} does not match manifest ${manifestTool.access.toolPass.contract}`);
+      }
+      if (toolPass.header !== "Authorization: SIWE <base64url(message)>.<0xsignature>") {
+        fail(`${slug}: MCP Tool Pass access missing Authorization SIWE header guidance`);
       }
     }
   }
