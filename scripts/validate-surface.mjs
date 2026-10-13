@@ -297,6 +297,12 @@ if (fs.existsSync(liveMatrixPath)) {
     violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/manifest GET-adjacent method contract with HEAD no body, GET/HEAD Allow headers, discovery Link headers, and POST 405 method_not_allowed JSON");
   }
   if (!liveMatrix.includes("checkMcpMethodContract")
+    || !liveMatrix.includes("/api/mcp GET returned")
+    || !liveMatrix.includes("/api/mcp GET toolCount")
+    || !liveMatrix.includes("/api/mcp GET documentation")
+    || !liveMatrix.includes("/api/mcp GET manifest")
+    || !liveMatrix.includes("/api/mcp GET agentTextSpec")
+    || !liveMatrix.includes("/api/mcp GET hint does not name tools/list and tools/call")
     || !liveMatrix.includes("/api/mcp HEAD returned")
     || !liveMatrix.includes("/api/mcp OPTIONS returned")
     || !liveMatrix.includes("/api/mcp PUT returned")
@@ -304,7 +310,7 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("/api/mcp OPTIONS missing payment-signature CORS header")
     || !liveMatrix.includes("/api/mcp PUT did not return method_not_allowed JSON")
     || !liveMatrix.includes("/api/mcp OPTIONS advertises deprecated x-pass-holder CORS header")) {
-    violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/mcp method/discovery contract with HEAD no body, OPTIONS 204, GET/HEAD/POST/OPTIONS Allow headers, discovery Link headers, payment-signature CORS, no deprecated x-pass-holder, and wrong-method 405 method_not_allowed JSON");
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/mcp method/discovery contract with GET first-use JSON, HEAD no body, OPTIONS 204, GET/HEAD/POST/OPTIONS Allow headers, discovery Link headers, payment-signature CORS, no deprecated x-pass-holder, and wrong-method 405 method_not_allowed JSON");
   }
   if (!liveMatrix.includes("checkMcpPaymentMeta")
     || !liveMatrix.includes("tools/call")
