@@ -297,6 +297,12 @@ if (fs.existsSync(liveMatrixPath)) {
     violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/manifest GET-adjacent method contract with HEAD no body, GET/HEAD Allow headers, discovery Link headers, and POST 405 method_not_allowed JSON");
   }
   if (!liveMatrix.includes("checkMcpMethodContract")
+    || !liveMatrix.includes("/api/mcp GET returned")
+    || !liveMatrix.includes("/api/mcp GET toolCount")
+    || !liveMatrix.includes("/api/mcp GET documentation")
+    || !liveMatrix.includes("/api/mcp GET manifest")
+    || !liveMatrix.includes("/api/mcp GET agentTextSpec")
+    || !liveMatrix.includes("/api/mcp GET hint does not name tools/list and tools/call")
     || !liveMatrix.includes("/api/mcp HEAD returned")
     || !liveMatrix.includes("/api/mcp OPTIONS returned")
     || !liveMatrix.includes("/api/mcp PUT returned")
@@ -304,7 +310,7 @@ if (fs.existsSync(liveMatrixPath)) {
     || !liveMatrix.includes("/api/mcp OPTIONS missing payment-signature CORS header")
     || !liveMatrix.includes("/api/mcp PUT did not return method_not_allowed JSON")
     || !liveMatrix.includes("/api/mcp OPTIONS advertises deprecated x-pass-holder CORS header")) {
-    violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/mcp method/discovery contract with HEAD no body, OPTIONS 204, GET/HEAD/POST/OPTIONS Allow headers, discovery Link headers, payment-signature CORS, no deprecated x-pass-holder, and wrong-method 405 method_not_allowed JSON");
+    violations.push("scripts/verify-live-matrix.mjs: live verifier must check /api/mcp method/discovery contract with GET first-use JSON, HEAD no body, OPTIONS 204, GET/HEAD/POST/OPTIONS Allow headers, discovery Link headers, payment-signature CORS, no deprecated x-pass-holder, and wrong-method 405 method_not_allowed JSON");
   }
   if (!liveMatrix.includes("checkMcpPaymentMeta")
     || !liveMatrix.includes("tools/call")
@@ -771,9 +777,9 @@ if (fs.existsSync(costGuardLibPath)) {
   if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrust.allRecipientsTrusted && !resourceHostDrift")) {
     violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo, drifting receiverAuthorizer, or unbound receiverAuthorizer values from allow to review");
   }
-  for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols"]) {
+  for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols", "credentialsFromResource", "resourceCredentialsOk", "resource binding contains URL credentials", "resourceCredentialBindings", "userinfo-bearing resources"]) {
     if (!lib.includes(guard)) {
-      violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing resource protocol guard missing ${JSON.stringify(guard)}`);
+      violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing resource protocol/credential guard missing ${JSON.stringify(guard)}`);
     }
   }
   for (const guard of ["req.chainId", "req.chain_id", "Number.parseInt(s, 16)", "eip155:${s}"]) {

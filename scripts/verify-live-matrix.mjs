@@ -163,6 +163,32 @@ async function checkManifestMethodContract() {
 
 async function checkMcpMethodContract() {
   const mcpUrl = `${BASE_URL}/api/mcp`;
+  let get;
+  let getText = "";
+  try {
+    get = await fetchWithTimeout(mcpUrl, { method: "GET", headers: { accept: "application/json" } });
+    getText = await readBoundedText(get);
+  } catch (error) {
+    fail(`/api/mcp GET ${error.message}`);
+    return;
+  }
+  if (get.status !== 200) fail(`/api/mcp GET returned ${get.status}, expected 200`);
+  if (header(get, "allow") !== "GET, HEAD, POST, OPTIONS") fail(`/api/mcp GET Allow=${header(get, "allow")} expected GET, HEAD, POST, OPTIONS`);
+  if (!headerIncludesLink(get, "/tools", "help")) fail('/api/mcp GET missing Link rel="help" to /tools');
+  if (!headerIncludesLink(get, "/tools.llms.txt", "alternate")) fail('/api/mcp GET missing Link rel="alternate" to /tools.llms.txt');
+  if (!headerIncludesLink(get, "/api/manifest", "service-desc")) fail('/api/mcp GET missing Link rel="service-desc" to /api/manifest');
+  if (!headerIncludesLink(get, "/.well-known/mcp.json", "service-desc")) fail('/api/mcp GET missing Link rel="service-desc" to MCP server card');
+  const getPayload = parseJsonMaybe(getText);
+  const getResult = getPayload?.result;
+  if (!getResult) fail(`/api/mcp GET did not return JSON-RPC result JSON: ${getText.slice(0, 160)}`);
+  if (getResult?.toolCount !== 41) fail(`/api/mcp GET toolCount=${getResult?.toolCount}, expected 41`);
+  if (getResult?.documentation !== `${BASE_URL}/tools`) fail(`/api/mcp GET documentation=${getResult?.documentation}, expected ${BASE_URL}/tools`);
+  if (getResult?.manifest !== `${BASE_URL}/api/manifest`) fail(`/api/mcp GET manifest=${getResult?.manifest}, expected ${BASE_URL}/api/manifest`);
+  if (getResult?.agentTextSpec !== `${BASE_URL}/tools.llms.txt`) fail(`/api/mcp GET agentTextSpec=${getResult?.agentTextSpec}, expected ${BASE_URL}/tools.llms.txt`);
+  if (!String(getResult?.hint || "").includes("tools/list") || !String(getResult?.hint || "").includes("tools/call")) {
+    fail(`/api/mcp GET hint does not name tools/list and tools/call: ${getResult?.hint}`);
+  }
+
   let head;
   try {
     head = await fetchWithTimeout(mcpUrl, { method: "HEAD", headers: { accept: "application/json" } });
