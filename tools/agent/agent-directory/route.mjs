@@ -105,7 +105,7 @@ export const tool = {
       origin: { type: "string", description: "Optional origin filter. Accepts either an origin or any URL on that origin, e.g. https://www.clawbots.org or https://www.clawbots.org/api/tools/gas-oracle." },
       limit: { type: "integer", description: "Page size, 1-50. Default 25.", default: 25 },
       offset: { type: "integer", description: "Zero-based row offset. Default 0.", default: 0 },
-      includeManifest: { type: "boolean", description: "Fetch and attach live manifest summaries for returned rows only. Default false.", default: false },
+      includeManifest: { type: "boolean", description: "Fetch live manifest summaries for returned rows only, including hashMatchesOnChain receipts against each ERC-8257 registry config. Default false.", default: false },
     },
     additionalProperties: false,
   },
