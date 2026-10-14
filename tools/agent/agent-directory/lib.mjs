@@ -8,6 +8,7 @@
  * the agent identity that exposes it.
  */
 
+import { computeManifestHash, validateManifest } from "@opensea/tool-sdk";
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 
 const BASE_RPC_URLS = [
@@ -113,9 +114,25 @@ async function fetchManifest(tool) {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(6_000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return {
+      status: res.status,
+      valid: false,
+      hash: null,
+      hashMatchesOnChain: false,
+      error: `manifest http ${res.status}`,
+    };
+
     const manifest = await res.json();
+    const validation = validateManifest(manifest);
+    const valid = Boolean(validation?.success ?? validation?.valid ?? validation?.ok);
+    const canonicalManifest = validation?.data || manifest;
+    const hash = valid ? computeManifestHash(canonicalManifest) : null;
     return {
+      status: res.status,
+      valid,
+      hash,
+      hashMatchesOnChain: Boolean(hash && tool.manifestHash?.toLowerCase() === hash.toLowerCase()),
+      issues: validation?.error?.issues || validation?.issues || [],
       name: manifest.name || manifest.displayName || null,
       description: manifest.description || null,
       version: manifest.version || null,
@@ -123,8 +140,14 @@ async function fetchManifest(tool) {
       inputSchema: manifest.inputSchema || manifest.inputs || null,
       price: manifest.price || manifest.pricing || null,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    return {
+      status: null,
+      valid: false,
+      hash: null,
+      hashMatchesOnChain: false,
+      error: err?.message || "manifest fetch failed",
+    };
   }
 }
 
