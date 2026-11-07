@@ -181,7 +181,8 @@ async function checkMcpMethodContract() {
   const getPayload = parseJsonMaybe(getText);
   const getResult = getPayload?.result;
   if (!getResult) fail(`/api/mcp GET did not return JSON-RPC result JSON: ${getText.slice(0, 160)}`);
-  if (getResult?.toolCount !== 41) fail(`/api/mcp GET toolCount=${getResult?.toolCount}, expected 41`);
+  const expectedToolCount = localTools().length;
+  if (getResult?.toolCount !== expectedToolCount) fail(`/api/mcp GET toolCount=${getResult?.toolCount}, expected ${expectedToolCount}`);
   if (getResult?.documentation !== `${BASE_URL}/tools`) fail(`/api/mcp GET documentation=${getResult?.documentation}, expected ${BASE_URL}/tools`);
   if (getResult?.manifest !== `${BASE_URL}/api/manifest`) fail(`/api/mcp GET manifest=${getResult?.manifest}, expected ${BASE_URL}/api/manifest`);
   if (getResult?.agentTextSpec !== `${BASE_URL}/tools.llms.txt`) fail(`/api/mcp GET agentTextSpec=${getResult?.agentTextSpec}, expected ${BASE_URL}/tools.llms.txt`);
