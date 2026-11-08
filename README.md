@@ -64,13 +64,13 @@ Each `tools/<lane>/<slug>/` is a self-contained dir with `route.mjs` (`{ tool, h
 
 | Lane | Count | Source |
 |---|---|---|
-| agent | 7 | `tools/agent/*/route.mjs` |
+| agent | 8 | `tools/agent/*/route.mjs` |
 | axiom | 6 | `tools/axiom/*/route.mjs` |
 | bankr | 3 | `tools/bankr/*/route.mjs` |
 | base | 17 | `tools/base/*/route.mjs` |
 | nft | 8 | `tools/nft/*/route.mjs` |
 | normies | 1 | `tools/normies/*/route.mjs` |
-| **Total** | **42** | validated by `npm run validate`; production catalog mirrors `website/public/tools-data.json` |
+| **Total** | **43** | validated by `npm run validate`; production catalog mirrors `website/public/tools-data.json` |
 
 See `surface.yaml` for the full declaration.
 

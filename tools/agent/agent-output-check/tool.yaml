@@ -1,0 +1,14 @@
+slug: agent-output-check
+name: Agent Output Check
+lane: agent
+deployable: true
+price_usdc: "0.01"
+gating: nft-pass
+freshness: static
+cache_ttl_seconds: 300
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://json-schema.org/specification"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
