@@ -39,8 +39,12 @@ export const tool = {
   inputs: {
     type: "object",
     properties: {
-      schema: { type: "object", description: "Bounded JSON Schema subset; supports type, properties, required, items, enum, min/max, pattern, and additionalProperties." },
-      output: { description: "Candidate JSON output to check." },
+      schema: {
+        type: "object",
+        description: "Bounded JSON Schema subset; supports type, properties, required, items, enum, min/max, pattern, and additionalProperties.",
+        example: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
+      },
+      output: { description: "Candidate JSON output to check.", example: { ok: true } },
     },
     required: ["schema", "output"],
     additionalProperties: false,
