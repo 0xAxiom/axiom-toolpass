@@ -623,7 +623,7 @@ function normalizeExpectedResourcePath(value) {
   }
 }
 
-function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
+export function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   const maxUsdc = expected.maxUsdc == null ? null : Number(expected.maxUsdc);
   const expectedNetwork = normalizeNetwork(expected.network ?? null);
   const expectedPayTo = normalizeExpectedAddress(expected.payTo);
@@ -651,6 +651,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   if (maxUsdc == null || !Number.isFinite(maxUsdc)) {
     warnings.push("expected.maxUsdc is required before any signer path is allowed");
   }
+  if (!expectedNetwork) warnings.push("expected.network is required before any signer path is allowed");
   if (!expectedPayTo) warnings.push("expected.payTo is required before any signer path is allowed");
   if (!explicitResourceBinding) warnings.push("expected.resource or both expected.resourceHost and expected.resourcePath are required before any signer path is allowed; defaults from the probed URL are evidence only");
   if (!expectedResourceHost) warnings.push("expected.resourceHost or expected.resource is required before any signer path is allowed");
@@ -710,7 +711,7 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
   });
 
   if (normalized.length === 0) warnings.push("no payment requirements were available to compare against caller expectations");
-  if ((expectedNetwork || expectedPayTo || expectedResource || expectedResourceHost || maxUsdc != null) && normalized.length > 0 && matchingRequirementIndexes.length === 0) {
+  if ((expectedNetwork || expectedPayTo || expectedResource || expectedResourceHost || expectedResourcePath || maxUsdc != null) && normalized.length > 0 && matchingRequirementIndexes.length === 0) {
     warnings.push("no payment requirement matched every caller expectation; do not invoke signer until the mismatch is resolved");
   }
 

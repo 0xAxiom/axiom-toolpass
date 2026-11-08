@@ -217,6 +217,7 @@ const runtimeSentinelChecks = [
       "payloadVersions",
       "expiresAt: req?.expiresAt",
       "validAfter: req?.validAfter",
+      "expected.network is required before any signer path is allowed",
     ],
   },
   {
