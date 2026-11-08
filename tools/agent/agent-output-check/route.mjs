@@ -67,6 +67,7 @@ export const tool = {
     pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
   },
   access: { mode: "paid" },
+  onChain: { toolId: 902 },
   rateLimits: { perIp: { rpm: 120 }, perWallet: { rpm: 1200 } },
   cache: { keyFields: ["schema", "output"], ttlMs: 300_000, cdnMaxAge: 300, cdnSMaxAge: 300, swrSec: 600 },
   permissions: { requiresOwnershipOf: null },
