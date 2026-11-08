@@ -64,6 +64,7 @@ export const tool = {
   enabled: true,
   allowedMethods: ["POST"],
   endpoint: ENDPOINT,
+  onChain: { toolId: 901 },
 };
 
 export async function handler({ input }) {

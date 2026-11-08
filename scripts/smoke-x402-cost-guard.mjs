@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { guardX402Cost } from "../tools/base/x402-cost-guard/lib.mjs";
+
+const base = {
+  scheme: "exact",
+  network: "eip155:8453",
+  asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+  maxAmountRequired: "10000",
+};
+
+const credentialed = guardX402Cost({
+  accepts: [{ ...base, resource: "https://user:pass@www.clawbots.org/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(credentialed.decision, "deny");
+assert.equal(credentialed.evidence.resourceCredentialBindings, 1);
+assert.equal(credentialed.evidence.signerSafety.mayInvokeSigner, false);
+assert.match(credentialed.warnings.join(" | "), /userinfo-bearing resources/);
+
+const clean = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(clean.evidence.resourceCredentialBindings, 0);
+assert.equal(clean.evidence.signerSafety.signerCalled, false);
+assert.equal(clean.evidence.signerSafety.paymentSubmitted, false);
+console.log("x402-cost-guard credential resource regression: pass");
