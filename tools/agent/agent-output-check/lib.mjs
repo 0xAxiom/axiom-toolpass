@@ -1,5 +1,41 @@
 const MAX_DEPTH = 8;
 const MAX_ERRORS = 50;
+const MAX_SCHEMA_NODES = 512;
+const MAX_PATTERN_LENGTH = 512;
+
+function inspectSchema(schema, path = "$", depth = 0, state = { nodes: 0, errors: [] }) {
+  if (state.errors.length >= MAX_ERRORS) return state;
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
+    state.errors.push({ path, code: "invalid_schema", message: "schema node must be an object" });
+    return state;
+  }
+  state.nodes += 1;
+  if (state.nodes > MAX_SCHEMA_NODES) {
+    state.errors.push({ path, code: "schema_budget", message: `schema exceeds maximum node budget of ${MAX_SCHEMA_NODES}` });
+    return state;
+  }
+  if (depth > MAX_DEPTH) {
+    state.errors.push({ path, code: "schema_depth", message: `schema exceeds maximum depth of ${MAX_DEPTH}` });
+    return state;
+  }
+  if (typeof schema.pattern === "string") {
+    if (schema.pattern.length > MAX_PATTERN_LENGTH) {
+      state.errors.push({ path: `${path}.pattern`, code: "pattern_budget", message: `pattern exceeds maximum length of ${MAX_PATTERN_LENGTH}` });
+    } else {
+      try { new RegExp(schema.pattern); } catch {
+        state.errors.push({ path: `${path}.pattern`, code: "invalid_schema", message: "schema pattern is invalid" });
+      }
+    }
+  }
+  if (schema.items) inspectSchema(schema.items, `${path}.items`, depth + 1, state);
+  if (schema.properties && typeof schema.properties === "object" && !Array.isArray(schema.properties)) {
+    for (const [key, child] of Object.entries(schema.properties)) {
+      inspectSchema(child, `${path}.properties.${key}`, depth + 1, state);
+      if (state.errors.length >= MAX_ERRORS) break;
+    }
+  }
+  return state;
+}
 
 function typeMatches(value, type) {
   if (Array.isArray(type)) return type.some((candidate) => typeMatches(value, candidate));
@@ -77,8 +113,9 @@ function validateValue(value, schema, path, errors, depth) {
 }
 
 export function checkAgentOutput({ schema, output }) {
-  const errors = [];
-  validateValue(output, schema, "$", errors, 0);
+  const schemaInspection = inspectSchema(schema);
+  const errors = [...schemaInspection.errors];
+  if (errors.length === 0) validateValue(output, schema, "$", errors, 0);
   return {
     valid: errors.length === 0,
     errors,
@@ -88,6 +125,9 @@ export function checkAgentOutput({ schema, output }) {
       validator: "agent-output-check-v1",
       maxDepth: MAX_DEPTH,
       maxErrors: MAX_ERRORS,
+      maxSchemaNodes: MAX_SCHEMA_NODES,
+      maxPatternLength: MAX_PATTERN_LENGTH,
+      schemaNodes: schemaInspection.nodes,
       errorCount: errors.length,
       inputType: Array.isArray(output) ? "array" : output === null ? "null" : typeof output,
     },
