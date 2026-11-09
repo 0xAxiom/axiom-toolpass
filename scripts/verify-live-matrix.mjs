@@ -870,7 +870,7 @@ for (const row of routeRows) byStatus.set(row.status, (byStatus.get(row.status) 
 const statusSummary = [...byStatus.entries()].sort((a, b) => a[0] - b[0]).map(([status, count]) => `${status}:${count}`).join(" ");
 
 console.log(`live matrix checked ${localSlugs.size} local deployable tools against ${BASE_URL}`);
-console.log(`manifest stats: total=${manifest.stats?.total} onChain=${manifest.stats?.onChain} paid=${manifest.stats?.paid} free=${manifest.stats?.free} tiered=${manifest.stats?.tiered}`);
+console.log(`manifest stats: total=${manifest.stats?.total} onChain=${manifest.stats?.onChain} access={paid:${manifest.stats?.paid ?? 0},pass:${manifest.stats?.pass ?? 0},paidOrPass:${manifest.stats?.paidOrPass ?? 0},tiered:${manifest.stats?.tiered ?? 0},free:${manifest.stats?.free ?? 0}} priced={x402:${manifest.stats?.x402Priced ?? 0},passOnly:${manifest.stats?.passOnly ?? 0},toolPassEligible:${manifest.stats?.toolPassEligible ?? 0}}`);
 console.log(`route statuses: ${statusSummary || "none"}`);
 
 if (warnings.length) {
