@@ -1,0 +1,15 @@
+slug: wallet-funding-trace
+name: Wallet Funding Trace
+lane: base
+deployable: true
+price_usdc: "0.01"
+gating: nft-pass
+freshness: cached
+cache_ttl_seconds: 300
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+data_sources:
+  - "https://base.blockscout.com/api/v2/addresses/{address}/transactions"
+  - "https://base.blockscout.com/address/{address}"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
