@@ -40,7 +40,7 @@ export const tool = {
   rateLimits: { perIp: { rpm: 60 }, perWallet: { rpm: 300 } },
   cache: { keyFields: ["address", "limit"], ttlMs: 300_000, cdnMaxAge: 300, cdnSMaxAge: 300, swrSec: 600 },
   permissions: { requiresOwnershipOf: null }, surfaces: { rest: true, market: true, mcp: true }, enabled: true,
-  onChain: { toolId: 310 },
+  onChain: { toolId: 906 },
   allowedMethods: ["GET", "POST"], endpoint: ENDPOINT,
 };
 
