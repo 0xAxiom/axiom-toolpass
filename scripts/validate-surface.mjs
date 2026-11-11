@@ -834,6 +834,18 @@ if (fs.existsSync(receiptCheckLibPath)) {
   }
 }
 
+// agent-directory fetches on-chain metadataURI values. Treat them as hostile
+// input: a registry entry must not turn the paid directory into an SSRF proxy.
+const agentDirectoryLibPath = path.join(ROOT, "tools/agent/agent-directory/lib.mjs");
+if (fs.existsSync(agentDirectoryLibPath)) {
+  const lib = fs.readFileSync(agentDirectoryLibPath, "utf8");
+  for (const guard of ["node:dns/promises", "node:net", "assertSafeManifestUrl", "redirect: \"manual\"", "MAX_MANIFEST_BYTES"]) {
+    if (!lib.includes(guard)) {
+      violations.push(`tools/agent/agent-directory/lib.mjs: metadataURI SSRF/body-cap guard missing ${JSON.stringify(guard)}`);
+    }
+  }
+}
+
 // Public first-use docs must not teach hosted agents to paste or load raw keys.
 // Tool Pass payment/auth examples should route through managed providers, Bankr,
 // or SIWE holder proofs. Keep this source-repo guard aligned with the website
