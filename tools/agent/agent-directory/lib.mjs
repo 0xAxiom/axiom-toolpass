@@ -9,6 +9,8 @@
  */
 
 import { computeManifestHash, validateManifest } from "@opensea/tool-sdk";
+import dns from "node:dns/promises";
+import net from "node:net";
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 
 const BASE_RPC_URLS = [
@@ -29,6 +31,48 @@ const ABI = parseAbi([
 ]);
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const MAX_MANIFEST_BYTES = 512_000;
+
+function isUnsafeAddress(address) {
+  const value = String(address || "").toLowerCase();
+  const family = net.isIP(value);
+  if (family === 4) {
+    const parts = value.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
+    const [a, b] = parts;
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  if (family === 6) {
+    return value === "::" || value === "::1" || value.startsWith("fc") ||
+      value.startsWith("fd") || value.startsWith("fe80") ||
+      value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.") ||
+      value.startsWith("::ffff:192.168.");
+  }
+  return true;
+}
+
+export async function assertSafeManifestUrl(rawUrl) {
+  let url;
+  try { url = new URL(rawUrl); } catch { throw new Error("manifest URL is invalid"); }
+  if (url.protocol !== "https:") throw new Error("manifest URL must use https");
+  if (url.username || url.password) throw new Error("manifest URL credentials are rejected");
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+    throw new Error("manifest URL targets a private/local host");
+  }
+  let addresses;
+  try {
+    addresses = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true, verbatim: true });
+  } catch (error) {
+    throw new Error(`manifest URL DNS lookup failed: ${error.message}`);
+  }
+  if (!addresses.length || addresses.some(({ address }) => isUnsafeAddress(address))) {
+    throw new Error("manifest URL resolves to a private, loopback, link-local, multicast, or reserved address");
+  }
+  return url;
+}
 
 async function rpcCall(functionName, args = []) {
   const data = encodeFunctionData({ abi: ABI, functionName, args });
@@ -108,10 +152,12 @@ function inferOrigin(metadataURI) {
 }
 
 async function fetchManifest(tool) {
-  if (!tool.metadataURI || !/^https?:\/\//i.test(tool.metadataURI)) return null;
+  if (!tool.metadataURI) return null;
   try {
-    const res = await fetch(tool.metadataURI, {
+    const manifestUrl = await assertSafeManifestUrl(tool.metadataURI);
+    const res = await fetch(manifestUrl, {
       headers: { accept: "application/json" },
+      redirect: "manual",
       signal: AbortSignal.timeout(6_000),
     });
     if (!res.ok) return {
@@ -122,7 +168,11 @@ async function fetchManifest(tool) {
       error: `manifest http ${res.status}`,
     };
 
-    const manifest = await res.json();
+    const body = await res.text();
+    if (Buffer.byteLength(body, "utf8") > MAX_MANIFEST_BYTES) {
+      return { status: res.status, valid: false, hash: null, hashMatchesOnChain: false, error: "manifest body too large" };
+    }
+    const manifest = JSON.parse(body);
     const validation = validateManifest(manifest);
     const valid = Boolean(validation?.success ?? validation?.valid ?? validation?.ok);
     const canonicalManifest = validation?.data || manifest;
