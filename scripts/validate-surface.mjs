@@ -217,6 +217,10 @@ const runtimeSentinelChecks = [
       "payloadVersions",
       "expiresAt: req?.expiresAt",
       "validAfter: req?.validAfter",
+      "serializeProbeBody",
+      "MAX_REQUEST_BODY_BYTES",
+      "body_too_large",
+      "requestBodyBytes",
     ],
   },
   {
