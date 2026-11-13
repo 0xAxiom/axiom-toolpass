@@ -14,6 +14,7 @@ import { isIP } from "node:net";
 const DEFAULT_TIMEOUT_MS = 8_000;
 const MAX_TIMEOUT_MS = 12_000;
 const MAX_BODY_BYTES = 262_144;
+const MAX_REQUEST_BODY_BYTES = 16_384;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
@@ -834,10 +835,31 @@ function normalizeTimeoutMs(timeoutMs) {
   return value;
 }
 
+function serializeProbeBody(body) {
+  let serialized;
+  try {
+    serialized = JSON.stringify(body ?? {});
+  } catch {
+    const e = new Error("body must be JSON-serializable");
+    e.httpStatus = 400;
+    e.code = "invalid_body";
+    throw e;
+  }
+  const bytes = Buffer.byteLength(serialized, "utf8");
+  if (bytes > MAX_REQUEST_BODY_BYTES) {
+    const e = new Error(`body exceeds the ${MAX_REQUEST_BODY_BYTES}-byte preflight request cap`);
+    e.httpStatus = 400;
+    e.code = "body_too_large";
+    throw e;
+  }
+  return { serialized, bytes };
+}
+
 export async function preflightX402({ url: rawUrl, method = "POST", body = {}, timeoutMs = DEFAULT_TIMEOUT_MS, expected = {} }) {
   const url = await assertSafeUrl(rawUrl);
   const probeMethod = normalizeProbeMethod(method);
   const probeTimeoutMs = normalizeTimeoutMs(timeoutMs);
+  const serializedBody = probeMethod === "POST" ? serializeProbeBody(body) : { serialized: null, bytes: 0 };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), probeTimeoutMs);
   const started = Date.now();
@@ -852,7 +874,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       signal: controller.signal,
       redirect: "manual",
       headers: probeMethod === "POST" ? { accept: "application/json", "content-type": "application/json" } : { accept: "application/json" },
-      body: probeMethod === "POST" ? JSON.stringify(body ?? {}) : undefined,
+      body: probeMethod === "POST" ? serializedBody.serialized : undefined,
     });
     const bodyResult = await readBodyWithCap(res);
     text = bodyResult.text;
@@ -949,6 +971,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
         "www-authenticate",
       ].filter(h => pickHeader(res.headers, h)),
       bodyBytes: text.length,
+      requestBodyBytes: serializedBody.bytes,
       bodyBytesRead,
       bodyTruncated,
       maxBodyBytes: MAX_BODY_BYTES,

@@ -218,6 +218,10 @@ const runtimeSentinelChecks = [
       "expiresAt: req?.expiresAt",
       "validAfter: req?.validAfter",
       "expected.network is required before any signer path is allowed",
+      "serializeProbeBody",
+      "MAX_REQUEST_BODY_BYTES",
+      "body_too_large",
+      "requestBodyBytes",
     ],
   },
   {
