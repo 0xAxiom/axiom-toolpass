@@ -124,6 +124,7 @@ export const tool = {
       network: "eip155:8453",
       description: "Bankr deployer risk profile — all launches, win rate, and mcap stats in one call.",
     },
+    pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
   },
   access: { mode: "paid" },
 
