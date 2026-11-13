@@ -105,6 +105,7 @@ export const tool = {
       network: "eip155:8453",
       description: "Wallet NFT portfolio snapshot — paginated, floor-priced.",
     },
+    pass: { contract: "0xfc9ce3990f85fA1A3a0eE51a710642396a6Cad82", chainId: 8453 },
   },
   access: { mode: "paid" },
 
