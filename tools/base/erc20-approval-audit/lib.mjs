@@ -24,7 +24,6 @@ const DEFAULT_RPCS = [
   "https://gateway.tenderly.co/public/base",
   "https://mainnet.base.org",
   "https://base.publicnode.com",
-  "https://base.llamarpc.com",
 ];
 
 function rpcUrls() {
@@ -75,7 +74,11 @@ function encodeAllowanceCall(owner, spender) {
 }
 
 async function rpcCall(method, params, timeoutMs = 9000) {
-  let lastErr;
+  // Collect EVERY endpoint's failure, not just the last one. Reporting only
+  // the last error made this undiagnosable: the message showed whatever the
+  // final RPC in the list said and said nothing about why the preferred
+  // archive endpoints were rejected.
+  const failures = [];
   for (const url of rpcUrls()) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -94,10 +97,13 @@ async function rpcCall(method, params, timeoutMs = 9000) {
       return { result: json.result, rpcUrl: url };
     } catch (err) {
       clearTimeout(timer);
-      lastErr = err;
+      let host = url;
+      try { host = new URL(url).host; } catch { /* keep the raw string */ }
+      failures.push(`${host}: ${err?.message || "unknown"}`);
     }
   }
-  const e = new Error(`all Base RPCs failed for ${method}: ${lastErr?.message || "unknown"}`);
+  const e = new Error(
+    `all Base RPCs failed for ${method} -> ${failures.join("; ")}`);
   e.httpStatus = 502;
   e.code = "rpc_failed";
   throw e;
