@@ -8,6 +8,8 @@ freshness: live
 cache_ttl_seconds: 180
 owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
 data_sources:
+  - "https://base.drpc.org"
+  - "https://gateway.tenderly.co/public/base"
   - "https://mainnet.base.org"
   - "https://base.publicnode.com"
   - "https://base.llamarpc.com"
