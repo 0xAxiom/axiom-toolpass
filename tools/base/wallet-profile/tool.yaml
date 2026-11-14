@@ -1,12 +1,18 @@
 slug: wallet-profile
 name: "Wallet Profile"
 lane: base
-pricing:
-  mode: paid
-gating:
-  x402: true
-  tool_pass: true
-cache_ttl_ms: 300
-tool_id: 59
-data_sources: [blockscout]
-support: https://x.com/AxiomBot
+deployable: true
+price_usdc: "0.02"
+gating: nft-pass
+freshness: live
+cache_ttl_seconds: 300
+owner_wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
+tool_id: 127
+data_sources:
+  - "https://base.blockscout.com/api/v2/addresses/{address}"
+  - "https://base.blockscout.com/api/v2/addresses/{address}/counters"
+  - "https://base.blockscout.com/api/v2/addresses/{address}/token-balances"
+  - "https://base.blockscout.com/api/v2/addresses/{address}/transactions?limit=1&sort=asc&filter=from"
+trust_signals:
+  evidence_required: true
+support_url: "https://github.com/0xAxiom/axiom-toolpass/issues"
