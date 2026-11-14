@@ -13,14 +13,25 @@ const NAME_SELECTOR = "0x06fdde03";
 const DECIMALS_SELECTOR = "0x313ce567";
 const MAX_UINT256 = (1n << 256n) - 1n;
 const INFINITE_THRESHOLD = (1n << 255n);
+// Approval auditing needs eth_getLogs over an archive range, which most free
+// Base RPCs refuse: mainnet.base.org answers -32011 "request limit reached",
+// publicnode wants "a personal endpoint" for archive requests, 1rpc prunes
+// history, and meowrpc does not implement eth_getLogs at all. Verified
+// 2026-11-14: drpc and Tenderly's public gateway both return full logs with
+// no key, so they lead the list.
 const DEFAULT_RPCS = [
+  "https://base.drpc.org",
+  "https://gateway.tenderly.co/public/base",
   "https://mainnet.base.org",
   "https://base.publicnode.com",
-  "https://base.llamarpc.com",
 ];
 
 function rpcUrls() {
-  const env = process.env.BASE_RPC_URL || process.env.BASE_RPC_FALLBACKS || "";
+  // Merge BOTH env vars rather than letting BASE_RPC_URL shadow the fallback
+  // list: BASE_RPC_URL is a single shared endpoint used elsewhere for plain
+  // eth_call, so on its own it cannot serve an archive eth_getLogs.
+  const env = [process.env.BASE_RPC_URL, process.env.BASE_RPC_FALLBACKS]
+    .filter(Boolean).join(",");
   const urls = env.split(",").map(s => s.trim()).filter(Boolean);
   return [...new Set([...urls, ...DEFAULT_RPCS])];
 }
@@ -63,7 +74,11 @@ function encodeAllowanceCall(owner, spender) {
 }
 
 async function rpcCall(method, params, timeoutMs = 9000) {
-  let lastErr;
+  // Collect EVERY endpoint's failure, not just the last one. Reporting only
+  // the last error made this undiagnosable: the message showed whatever the
+  // final RPC in the list said and said nothing about why the preferred
+  // archive endpoints were rejected.
+  const failures = [];
   for (const url of rpcUrls()) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -82,10 +97,13 @@ async function rpcCall(method, params, timeoutMs = 9000) {
       return { result: json.result, rpcUrl: url };
     } catch (err) {
       clearTimeout(timer);
-      lastErr = err;
+      let host = url;
+      try { host = new URL(url).host; } catch { /* keep the raw string */ }
+      failures.push(`${host}: ${err?.message || "unknown"}`);
     }
   }
-  const e = new Error(`all Base RPCs failed for ${method}: ${lastErr?.message || "unknown"}`);
+  const e = new Error(
+    `all Base RPCs failed for ${method} -> ${failures.join("; ")}`);
   e.httpStatus = 502;
   e.code = "rpc_failed";
   throw e;
@@ -146,7 +164,12 @@ export async function auditErc20Approvals({ owner, lookbackBlocks = 50_000, maxA
   const latestResp = await rpcCall("eth_blockNumber", [], 6000);
   const latestBlock = Number(hexToBigInt(latestResp.result));
   const fromBlock = Math.max(0, latestBlock - Number(lookbackBlocks));
-  const ranges = chunkRanges(fromBlock, latestBlock, 20_000);
+  // 10,000 blocks is the universal free-tier eth_getLogs ceiling: Infura
+  // rejects a 19,999-block window with "range 19999 exceeds limit of 10000"
+  // and drpc with "ranges over 10000 blocks are not supported on free plan".
+  // A 20_000 chunk is 19,999 inclusive, so every provider refused every
+  // request and the tool could never return. Verified 2026-11-14.
+  const ranges = chunkRanges(fromBlock, latestBlock, 10_000);
   const logs = [];
   const rpcEvidence = new Set([latestResp.rpcUrl]);
 
