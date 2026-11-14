@@ -164,7 +164,12 @@ export async function auditErc20Approvals({ owner, lookbackBlocks = 50_000, maxA
   const latestResp = await rpcCall("eth_blockNumber", [], 6000);
   const latestBlock = Number(hexToBigInt(latestResp.result));
   const fromBlock = Math.max(0, latestBlock - Number(lookbackBlocks));
-  const ranges = chunkRanges(fromBlock, latestBlock, 20_000);
+  // 10,000 blocks is the universal free-tier eth_getLogs ceiling: Infura
+  // rejects a 19,999-block window with "range 19999 exceeds limit of 10000"
+  // and drpc with "ranges over 10000 blocks are not supported on free plan".
+  // A 20_000 chunk is 19,999 inclusive, so every provider refused every
+  // request and the tool could never return. Verified 2026-11-14.
+  const ranges = chunkRanges(fromBlock, latestBlock, 10_000);
   const logs = [];
   const rpcEvidence = new Set([latestResp.rpcUrl]);
 
