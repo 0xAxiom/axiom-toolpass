@@ -13,14 +13,26 @@ const NAME_SELECTOR = "0x06fdde03";
 const DECIMALS_SELECTOR = "0x313ce567";
 const MAX_UINT256 = (1n << 256n) - 1n;
 const INFINITE_THRESHOLD = (1n << 255n);
+// Approval auditing needs eth_getLogs over an archive range, which most free
+// Base RPCs refuse: mainnet.base.org answers -32011 "request limit reached",
+// publicnode wants "a personal endpoint" for archive requests, 1rpc prunes
+// history, and meowrpc does not implement eth_getLogs at all. Verified
+// 2026-11-14: drpc and Tenderly's public gateway both return full logs with
+// no key, so they lead the list.
 const DEFAULT_RPCS = [
+  "https://base.drpc.org",
+  "https://gateway.tenderly.co/public/base",
   "https://mainnet.base.org",
   "https://base.publicnode.com",
   "https://base.llamarpc.com",
 ];
 
 function rpcUrls() {
-  const env = process.env.BASE_RPC_URL || process.env.BASE_RPC_FALLBACKS || "";
+  // Merge BOTH env vars rather than letting BASE_RPC_URL shadow the fallback
+  // list: BASE_RPC_URL is a single shared endpoint used elsewhere for plain
+  // eth_call, so on its own it cannot serve an archive eth_getLogs.
+  const env = [process.env.BASE_RPC_URL, process.env.BASE_RPC_FALLBACKS]
+    .filter(Boolean).join(",");
   const urls = env.split(",").map(s => s.trim()).filter(Boolean);
   return [...new Set([...urls, ...DEFAULT_RPCS])];
 }
