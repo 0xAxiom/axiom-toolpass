@@ -15,6 +15,8 @@ const DEFAULT_TIMEOUT_MS = 8_000;
 const MAX_TIMEOUT_MS = 12_000;
 const MAX_BODY_BYTES = 262_144;
 const MAX_REQUEST_BODY_BYTES = 16_384;
+const MAX_REQUEST_BODY_KEYS = 128;
+const MAX_REQUEST_BODY_DEPTH = 8;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
@@ -834,7 +836,30 @@ function normalizeTimeoutMs(timeoutMs) {
   return value;
 }
 
+function inspectRequestBodyShape(value, depth = 0, state = { keys: 0 }) {
+  if (value == null || typeof value !== "object") return state;
+  if (depth > MAX_REQUEST_BODY_DEPTH) {
+    const e = new Error(`body exceeds the ${MAX_REQUEST_BODY_DEPTH}-level preflight nesting cap`);
+    e.httpStatus = 400;
+    e.code = "body_too_deep";
+    throw e;
+  }
+  const entries = Array.isArray(value) ? value.entries() : Object.entries(value);
+  for (const [key, child] of entries) {
+    state.keys += 1;
+    if (state.keys > MAX_REQUEST_BODY_KEYS) {
+      const e = new Error(`body exceeds the ${MAX_REQUEST_BODY_KEYS}-field preflight shape cap`);
+      e.httpStatus = 400;
+      e.code = "body_too_many_fields";
+      throw e;
+    }
+    inspectRequestBodyShape(child, depth + 1, state);
+  }
+  return state;
+}
+
 function serializeProbeBody(body) {
+  inspectRequestBodyShape(body ?? {});
   let serialized;
   try {
     serialized = JSON.stringify(body ?? {});
