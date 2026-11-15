@@ -28,7 +28,23 @@ try {
     error => error.code === "body_too_large" && error.httpStatus === 400,
   );
 
-  console.log("x402 preflight serialized request-body cap: pass");
+  await assert.rejects(
+    () => preflightX402({
+      url: "https://example.com/inspect",
+      method: "POST",
+      body: Object.fromEntries(Array.from({ length: 129 }, (_, i) => [`field${i}`, i])),
+    }),
+    error => error.code === "body_too_many_fields" && error.httpStatus === 400,
+  );
+
+  let deep = {};
+  for (let i = 0; i < 9; i += 1) deep = { nested: deep };
+  await assert.rejects(
+    () => preflightX402({ url: "https://example.com/inspect", method: "POST", body: deep }),
+    error => error.code === "body_too_deep" && error.httpStatus === 400,
+  );
+
+  console.log("x402 preflight serialized request-body byte/shape caps: pass");
 } finally {
   globalThis.fetch = originalFetch;
 }
