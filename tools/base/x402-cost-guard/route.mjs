@@ -93,22 +93,11 @@ export const tool = {
       cheapestUsdc: { type: ["number", "null"] },
       compatibleCount: { type: "integer" },
       requirementCount: { type: "integer" },
-      timing: {
-        type: "object",
-        properties: {
-          expiredCount: { type: "integer" },
-          notYetValidCount: { type: "integer" },
-          invalidWindowCount: { type: "integer" },
-          unparseableExpiryCount: { type: "integer" },
-          unparseableValidAfterCount: { type: "integer" },
-        },
-        required: ["expiredCount", "notYetValidCount", "invalidWindowCount", "unparseableExpiryCount", "unparseableValidAfterCount"],
-      },
       warnings: { type: "array", items: { type: "string" } },
       requirements: { type: "array", items: { type: "object" } },
       evidence: { type: "object" },
     },
-    required: ["decision", "allowed", "maxUsdc", "cheapestCompatible", "cheapestUsdc", "compatibleCount", "requirementCount", "timing", "warnings", "requirements", "evidence"],
+    required: ["decision", "allowed", "maxUsdc", "cheapestCompatible", "cheapestUsdc", "compatibleCount", "requirementCount", "warnings", "requirements", "evidence"],
   },
 
   pricing: {
