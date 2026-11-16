@@ -995,7 +995,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
         "x-402-version",
         "www-authenticate",
       ].filter(h => pickHeader(res.headers, h)),
-      bodyBytes: text.length,
+      bodyBytes: Buffer.byteLength(text, "utf8"),
       requestBodyBytes: serializedBody.bytes,
       bodyBytesRead,
       bodyTruncated,

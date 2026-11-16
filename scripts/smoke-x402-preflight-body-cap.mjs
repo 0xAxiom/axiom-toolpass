@@ -6,7 +6,7 @@ try {
   let seenBody = null;
   globalThis.fetch = async (_url, init) => {
     seenBody = init.body;
-    return new Response("ok", { status: 200, headers: { "content-type": "application/json" } });
+    return new Response("✓", { status: 200, headers: { "content-type": "application/json" } });
   };
 
   const small = await preflightX402({
@@ -16,6 +16,7 @@ try {
     expected: {},
   });
   assert.equal(small.status, 200);
+  assert.equal(small.evidence.bodyBytes, Buffer.byteLength("✓", "utf8"));
   assert.equal(small.evidence.requestBodyBytes, Buffer.byteLength(JSON.stringify({ limit: 1 }), "utf8"));
   assert.equal(seenBody, JSON.stringify({ limit: 1 }));
 
