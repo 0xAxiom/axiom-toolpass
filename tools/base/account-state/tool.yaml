@@ -1,0 +1,13 @@
+slug: account-state
+name: "Account State"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 5000
+tool_id: 137
+support: https://x.com/AxiomBot
+data_sources:
+  - "eth_getTransactionCount / eth_getBalance / eth_getCode (Base RPC)"
