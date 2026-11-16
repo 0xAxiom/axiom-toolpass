@@ -13,7 +13,18 @@ const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
 
 async function fetchJSON(url) {
   const r = await fetch(url, { headers: { accept: "application/json" } });
-  if (!r.ok) return null;
+  // 404 is the ONLY status that means "this token does not exist". Collapsing
+  // every non-OK status to null reported an upstream 403 (Blockscout is behind
+  // a Cloudflare challenge) as "token not found on Base" — a false claim about
+  // the chain that sent debugging at the token instead of the provider.
+  if (r.status === 404) return null;
+  if (!r.ok) {
+    let path = url;
+    try { path = new URL(url).pathname; } catch { /* keep the raw url */ }
+    const e = new Error(`Blockscout ${r.status} on ${path}`);
+    e.upstreamStatus = r.status;
+    throw e;
+  }
   return r.json();
 }
 
