@@ -20,6 +20,22 @@ const BASE_RPC_URLS = [
   "https://base.llamarpc.com",
 ].filter(Boolean);
 
+/**
+ * Provenance without the credential, and without a throw.
+ *
+ * BASE_RPC_URL can embed an API key in its path (Infura uses /v3/<key>), so
+ * only the origin may be published. new URL() throws on a malformed value,
+ * and this runs while building the response, so an unparseable env var would
+ * turn a successful call into a 500.
+ */
+function rpcOrigin(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "unknown-rpc";
+  }
+}
+
 const TOOL_REGISTRY = "0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1";
 const AGENT_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
 const AXIOM_CREATOR = "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
@@ -252,7 +268,7 @@ export async function listAgentDirectory(input = {}) {
     ],
     tools,
     evidence: {
-      rpcUrlsTried: BASE_RPC_URLS.map((url) => new URL(url).origin),
+      rpcUrlsTried: BASE_RPC_URLS.map(rpcOrigin),
       toolRegistryCall: "toolCount() + getToolConfig(uint256)",
       manifestEnrichment: includeManifest ? "attempted for returned page only" : "disabled",
     },

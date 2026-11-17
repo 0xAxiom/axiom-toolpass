@@ -13,8 +13,87 @@ const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
 
 async function fetchJSON(url) {
   const r = await fetch(url, { headers: { accept: "application/json" } });
-  if (!r.ok) return null;
+  // 404 is the ONLY status that means "this token does not exist". Collapsing
+  // every non-OK status to null reported an upstream 403 (Blockscout is behind
+  // a Cloudflare challenge) as "token not found on Base" — a false claim about
+  // the chain that sent debugging at the token instead of the provider.
+  if (r.status === 404) return null;
+  if (!r.ok) {
+    let path = url;
+    try { path = new URL(url).pathname; } catch { /* keep the raw url */ }
+    const e = new Error(`Blockscout ${r.status} on ${path}`);
+    e.upstreamStatus = r.status;
+    throw e;
+  }
   return r.json();
+}
+
+/**
+ * RPC fallback for token identity.
+ *
+ * Blockscout is an indexer; Infura is a node. A node can answer what the
+ * CONTRACT knows — name, symbol, decimals, totalSupply via eth_call — but it
+ * has no holder list, no transfer count and no market data, because none of
+ * that exists on chain in queryable form. So this fallback is deliberately
+ * partial, and the response says which fields it could not populate rather
+ * than passing nulls off as real values.
+ */
+const RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
+const ERC20_SELECTORS = {
+  name: "0x06fdde03",
+  symbol: "0x95d89b41",
+  decimals: "0x313ce567",
+  totalSupply: "0x18160ddd",
+};
+
+async function ethCall(to, data) {
+  const r = await fetch(RPC_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 1, method: "eth_call",
+      params: [{ to, data }, "latest"],
+    }),
+  });
+  if (!r.ok) throw new Error(`rpc ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || "rpc error");
+  return j.result;
+}
+
+/** ERC-20 string getters return an ABI-encoded string OR a raw bytes32. */
+function decodeAbiString(hex) {
+  if (!hex || hex === "0x") return null;
+  const body = hex.slice(2);
+  if (body.length === 64) {
+    const s = Buffer.from(body, "hex").toString("utf8").replace(/\0+$/, "").trim();
+    return s || null;
+  }
+  if (body.length >= 128) {
+    const len = parseInt(body.slice(64, 128), 16);
+    if (!Number.isFinite(len) || len <= 0) return null;
+    const s = Buffer.from(body.slice(128, 128 + len * 2), "hex")
+      .toString("utf8").replace(/\0+$/, "").trim();
+    return s || null;
+  }
+  return null;
+}
+
+async function fetchRpcTokenMeta(address) {
+  const [name, symbol, decimals, totalSupply] = await Promise.all([
+    ethCall(address, ERC20_SELECTORS.name).then(decodeAbiString).catch(() => null),
+    ethCall(address, ERC20_SELECTORS.symbol).then(decodeAbiString).catch(() => null),
+    ethCall(address, ERC20_SELECTORS.decimals).then(h => parseInt(h, 16)).catch(() => null),
+    ethCall(address, ERC20_SELECTORS.totalSupply).then(h => BigInt(h).toString()).catch(() => null),
+  ]);
+  // Nothing answered: this address is not a readable ERC-20.
+  if (name == null && symbol == null && decimals == null && totalSupply == null) return null;
+  return {
+    _provider: "rpc",
+    name, symbol,
+    decimals: Number.isFinite(decimals) ? decimals : null,
+    total_supply: totalSupply,
+  };
 }
 
 export async function getTokenInfo(address) {
@@ -26,10 +105,16 @@ export async function getTokenInfo(address) {
       fetchJSON(`${BLOCKSCOUT}/tokens/${address}/holders`),
     ]);
   } catch (err) {
-    const e = new Error(`upstream fetch failed: ${err.message}`);
-    e.httpStatus = 502;
-    e.code = "upstream_failed";
-    throw e;
+    // Blockscout unreachable (currently a Cloudflare 403). Fall back to the
+    // node for the fields a node can actually answer.
+    meta = await fetchRpcTokenMeta(address).catch(() => null);
+    holdersData = null;
+    if (!meta) {
+      const e = new Error(`upstream fetch failed: ${err.message}`);
+      e.httpStatus = 502;
+      e.code = "upstream_failed";
+      throw e;
+    }
   }
 
   if (!meta) {
@@ -71,10 +156,22 @@ export async function getTokenInfo(address) {
     ? parseFloat(meta.circulating_market_cap)
     : null;
 
+  // A paying caller must be able to tell "zero holders" from "this source
+  // cannot count holders". Name the gaps explicitly instead of shipping nulls
+  // that look like measurements.
+  const viaRpc = meta._provider === "rpc";
+  const unavailableFields = viaRpc
+    ? ["holderCount", "transferCount", "topHolders", "priceUsd",
+       "volume24hUsd", "circulatingMarketCapUsd"]
+    : [];
+
   return {
     token: address,
     chain: "base",
     fetchedAt: new Date().toISOString(),
+    provider: viaRpc ? "base-rpc" : "blockscout",
+    partial: viaRpc,
+    unavailableFields,
     name: meta.name || null,
     symbol: meta.symbol || null,
     decimals,
