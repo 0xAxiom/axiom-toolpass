@@ -1,7 +1,7 @@
 slug: wallet-funding-trace
 name: Wallet Funding Trace
 lane: base
-deployable: true
+deployable: false
 price_usdc: "0.01"
 gating: nft-pass
 freshness: cached

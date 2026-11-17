@@ -1,6 +1,7 @@
 slug: axiom-stakers-leaderboard
 name: "AXIOM Stakers Leaderboard"
 lane: axiom
+deployable: false
 pricing:
   mode: paid
 gating:

@@ -1,6 +1,7 @@
 slug: portfolio-rebalance-advisor
 name: "Portfolio Rebalance Advisor"
 lane: base
+deployable: false
 pricing:
   mode: paid
 gating:
