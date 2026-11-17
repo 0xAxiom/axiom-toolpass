@@ -1,0 +1,11 @@
+slug: approval-exposure
+name: "Approval Exposure"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 15000
+tool_id: 142
+support: https://x.com/AxiomBot

@@ -28,7 +28,37 @@ export function rpcOrigin(url) {
   try { return new URL(url).origin; } catch { return "unknown-rpc"; }
 }
 
-/** Single JSON-RPC call with provider fallback. Reports every failure. */
+/**
+ * True when a JSON-RPC error describes the EVM executing and refusing, rather
+ * than the provider failing us. These are deterministic: every node will give
+ * the same answer for the same block, so retrying other providers is both
+ * pointless and destroys the revert payload we need.
+ */
+function isExecutionError(err) {
+  if (!err) return false;
+  if (err.code === 3) return true;                 // standard "execution reverted"
+  const m = String(err.message || "").toLowerCase();
+  return /execution reverted|revert|out of (gas|funds)|outoffunds|insufficient funds|gas required exceeds|intrinsic gas/.test(m);
+}
+
+/** Thrown for a deterministic EVM refusal; carries the raw revert payload. */
+export class EvmExecutionError extends Error {
+  constructor(message, data) {
+    super(message);
+    this.name = "EvmExecutionError";
+    this.code = "evm_execution_error";
+    this.isExecutionError = true;
+    this.revertData = typeof data === "string" ? data
+      : (typeof data?.data === "string" ? data.data : null);
+  }
+}
+
+/**
+ * Single JSON-RPC call with provider fallback. Reports every transport
+ * failure, but surfaces an EVM execution error immediately and preserves
+ * `error.data` — that payload is the revert reason, and dropping it is the
+ * difference between "execution reverted" and a named custom error.
+ */
 export async function rpc(method, params, { timeoutMs = 10_000 } = {}) {
   const failures = [];
   for (const url of rpcUrls()) {
@@ -42,11 +72,15 @@ export async function rpc(method, params, { timeoutMs = 10_000 } = {}) {
         signal: controller.signal,
       });
       const json = await res.json().catch(() => null);
+      if (json?.error && isExecutionError(json.error)) {
+        throw new EvmExecutionError(json.error.message || "execution reverted", json.error.data);
+      }
       if (!res.ok || json?.error) {
         throw new Error(json?.error?.message || `rpc ${res.status}`);
       }
       return { result: json.result, rpcUrl: url };
     } catch (err) {
+      if (err instanceof EvmExecutionError) throw err;   // deterministic: do not retry
       failures.push(`${rpcOrigin(url)}: ${err?.message || "unknown"}`);
     } finally {
       clearTimeout(timer);
