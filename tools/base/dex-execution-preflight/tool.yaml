@@ -1,0 +1,14 @@
+slug: dex-execution-preflight
+name: "DEX Execution Preflight"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 30000
+tool_id: 139
+support: https://x.com/AxiomBot
+data_sources:
+  - "eth_call with injected simulator bytecode (Base RPC)"
+  - "Aerodrome router/factory"
