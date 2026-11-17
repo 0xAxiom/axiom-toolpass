@@ -1,0 +1,13 @@
+slug: erc20-balance
+name: "ERC-20 Balance"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 15000
+tool_id: 136
+support: https://x.com/AxiomBot
+data_sources:
+  - "eth_call (Base RPC)"

@@ -36,6 +36,23 @@ function rpcUrls() {
   return [...new Set([...urls, ...DEFAULT_RPCS])];
 }
 
+/**
+ * Provenance without the credential.
+ *
+ * `evidence.rpcUrls` is returned to the caller, and a provider URL can embed
+ * an API key in its path (e.g. Infura's /v3/<key>). Echoing the raw URL would
+ * hand that key to every paying caller. The host is the part that actually
+ * evidences provenance, so that is all we publish.
+ */
+function redactRpcUrl(url) {
+  try {
+    const u = new URL(url);
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return "unknown-rpc";
+  }
+}
+
 function normalizeAddress(value, field = "address") {
   const s = String(value || "").trim().toLowerCase();
   if (!/^0x[a-f0-9]{40}$/.test(s)) {
@@ -251,7 +268,7 @@ export async function auditErc20Approvals({ owner, lookbackBlocks = 50_000, maxA
     approvals,
     fetchedAt: new Date().toISOString(),
     evidence: {
-      rpcUrls: [...rpcEvidence],
+      rpcUrls: [...rpcEvidence].map(redactRpcUrl),
       approvalTopic: APPROVAL_TOPIC,
       scannedRanges: ranges.map(([from, to]) => ({ fromBlock: from, toBlock: to })),
       note: "Only approvals with an Approval event inside the scanned block window can be discovered; current allowance() is read live for discovered token/spender pairs.",
