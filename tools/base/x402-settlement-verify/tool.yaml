@@ -1,0 +1,11 @@
+slug: x402-settlement-verify
+name: "x402 Settlement Verify"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 15000
+tool_id: 143
+support: https://x.com/AxiomBot

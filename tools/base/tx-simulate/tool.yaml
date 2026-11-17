@@ -1,0 +1,14 @@
+slug: tx-simulate
+name: "Transaction Simulate"
+lane: base
+pricing:
+  mode: paid
+gating:
+  x402: true
+  tool_pass: true
+cache_ttl_ms: 10000
+tool_id: 140
+support: https://x.com/AxiomBot
+data_sources:
+  - "eth_call / eth_estimateGas (Base RPC)"
+  - "Etherscan V2 contract ABI"
