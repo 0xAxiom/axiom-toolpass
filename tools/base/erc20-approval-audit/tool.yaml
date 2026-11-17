@@ -1,7 +1,7 @@
 slug: erc20-approval-audit
 name: ERC-20 Approval Audit
 lane: base
-deployable: true
+deployable: false
 price_usdc: "0.03"
 gating: nft-pass
 freshness: live

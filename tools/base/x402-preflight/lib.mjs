@@ -141,6 +141,25 @@ function parseJsonOrBase64Json(text) {
   }
 }
 
+function parsePaymentResponse(headers) {
+  const raw = pickHeader(headers, "payment-response") || pickHeader(headers, "x-payment-response");
+  if (!raw) return { present: false, parseable: false, raw: null, payload: null };
+  const payload = parseJsonOrBase64Json(raw);
+  return {
+    present: true,
+    parseable: Boolean(payload),
+    raw: null,
+    payload: payload && typeof payload === "object" ? {
+      success: payload.success ?? (payload.status === "settled" ? true : null),
+      status: payload.status ?? null,
+      transaction: payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null,
+      network: payload.network ?? null,
+      error: payload.error ?? null,
+      rawKeys: Object.keys(payload).sort(),
+    } : null,
+  };
+}
+
 function isRawJsonHeaderPayload(value) {
   return typeof value === "string" && /^[\s]*[{[]/.test(value) && Boolean(parseJsonSafe(value));
 }
@@ -917,6 +936,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const json = parseJsonSafe(text);
   const redirect = redirectEvidence(pickHeader(res.headers, "location"), url);
   const { requirements, responseIntegrity } = extractPaymentEnvelope(res.status, res.headers, json);
+  const paymentResponse = parsePaymentResponse(res.headers);
   const challengeConsistency = paymentChallengeConsistency(res.headers, json);
   const normalized = Array.isArray(requirements) ? requirements.map(normalizeRequirement).filter(Boolean) : [];
   const usdcAmounts = normalized.map(r => amountToUsdc(r.maxAmountRequired)).filter(v => v != null);
@@ -1016,6 +1036,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       requirementHashesSha256,
       requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
       responseIntegrity: responseIntegrity ?? { present: false },
+      paymentResponse,
     },
   };
 }

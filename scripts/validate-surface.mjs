@@ -222,6 +222,9 @@ const runtimeSentinelChecks = [
       "MAX_REQUEST_BODY_BYTES",
       "body_too_large",
       "requestBodyBytes",
+      "parsePaymentResponse",
+      "paymentResponse",
+      "payment-response",
     ],
   },
   {
