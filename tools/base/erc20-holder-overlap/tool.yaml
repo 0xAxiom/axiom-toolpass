@@ -1,6 +1,7 @@
 slug: erc20-holder-overlap
 name: "ERC-2"
 lane: base
+deployable: false
 pricing:
   mode: paid
 gating:

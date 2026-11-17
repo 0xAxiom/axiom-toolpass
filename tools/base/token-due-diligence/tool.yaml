@@ -1,6 +1,7 @@
 slug: token-due-diligence
 name: "Token Due Diligence"
 lane: base
+deployable: false
 pricing:
   mode: paid
 gating:
