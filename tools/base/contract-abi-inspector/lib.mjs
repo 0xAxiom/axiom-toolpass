@@ -6,7 +6,19 @@
  */
 
 const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
+const ETHERSCAN = "https://api.etherscan.io/v2/api";
+const BASE_CHAIN_ID = 8453;
 const ADDRESS_RE = /^0x[a-f0-9]{40}$/;
+
+/**
+ * Tri-state boolean: false stays false, but a field the provider simply does
+ * not report becomes null rather than false. Etherscan cannot distinguish
+ * full/partial verification or report Sourcify provenance, and claiming
+ * `false` for those would be asserting something we did not check.
+ */
+function tri(v) {
+  return v == null ? null : Boolean(v);
+}
 
 function blockscoutContractUrl(address) {
   return `${BLOCKSCOUT}/smart-contracts/${address}`;
@@ -92,6 +104,69 @@ function pickRiskFlags(data, abiSummary) {
   return flags;
 }
 
+/**
+ * Fallback source for verified-contract metadata.
+ *
+ * Base Blockscout sits behind a Cloudflare managed challenge and answers 403
+ * to every non-browser client, which took this tool down entirely. Etherscan
+ * V2 (chainid=8453) serves the `contract` module on the free tier, so it can
+ * cover the ABI and compiler metadata — but NOT Blockscout's verification
+ * provenance (Sourcify, verifier-alliance, partial-vs-full, bytecode drift).
+ * Those are returned as null, never false, and `provider` records which
+ * source answered.
+ */
+async function fetchEtherscanContract(address) {
+  const key = process.env.ETHERSCAN_API_KEY;
+  if (!key) return null;
+  const url = `${ETHERSCAN}?chainid=${BASE_CHAIN_ID}&module=contract`
+    + `&action=getsourcecode&address=${address}&apikey=${key}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  let body;
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    body = await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const row = Array.isArray(body?.result) ? body.result[0] : null;
+  if (!row) return null;
+
+  // Etherscan returns the ABI as a JSON string, or this sentence when the
+  // contract is unverified.
+  let abi = [];
+  let verified = false;
+  if (row.ABI && !/not verified/i.test(row.ABI)) {
+    try {
+      const parsed = JSON.parse(row.ABI);
+      if (Array.isArray(parsed)) { abi = parsed; verified = true; }
+    } catch { /* leave unverified */ }
+  }
+
+  const impl = String(row.Implementation || "").trim().toLowerCase();
+  return {
+    _provider: "etherscan-v2",
+    name: row.ContractName || null,
+    compiler_version: row.CompilerVersion || null,
+    evm_version: row.EVMVersion || null,
+    optimization_enabled: row.OptimizationUsed === "1",
+    optimization_runs: row.Runs != null && row.Runs !== "" ? Number(row.Runs) : null,
+    license_type: row.LicenseType || null,
+    abi,
+    is_verified: verified,
+    proxy_type: row.Proxy === "1" ? "proxy" : null,
+    implementations: ADDRESS_RE.test(impl) ? [{ address: impl }] : [],
+    source_code: row.SourceCode || null,
+  };
+}
+
 export async function inspectContractAbi(address, { includeAbi = false } = {}) {
   const normalized = String(address || "").trim().toLowerCase();
   if (!ADDRESS_RE.test(normalized)) {
@@ -101,21 +176,31 @@ export async function inspectContractAbi(address, { includeAbi = false } = {}) {
     throw err;
   }
 
-  let data;
+  let data = null;
+  let blockscoutErr = null;
   try {
     data = await fetchJson(blockscoutContractUrl(normalized));
   } catch (err) {
-    if (err.name === "AbortError") {
-      const e = new Error("Blockscout contract lookup timed out");
-      e.httpStatus = 504;
-      e.code = "upstream_timeout";
-      throw e;
+    blockscoutErr = err;
+  }
+
+  // Blockscout is the richer source, so it stays primary; Etherscan covers us
+  // while base.blockscout.com is behind its Cloudflare challenge.
+  if (!data && blockscoutErr) {
+    data = await fetchEtherscanContract(normalized);
+    if (!data) {
+      if (blockscoutErr.name === "AbortError") {
+        const e = new Error("Blockscout contract lookup timed out");
+        e.httpStatus = 504;
+        e.code = "upstream_timeout";
+        throw e;
+      }
+      throw blockscoutErr;
     }
-    throw err;
   }
 
   if (!data) {
-    const err = new Error("contract metadata not found on Base Blockscout");
+    const err = new Error("contract metadata not found on Base");
     err.httpStatus = 404;
     err.code = "contract_not_found";
     throw err;
@@ -140,15 +225,19 @@ export async function inspectContractAbi(address, { includeAbi = false } = {}) {
     optimizationRuns: data.optimization_runs != null ? Number(data.optimization_runs) : null,
     licenseType: data.license_type || null,
     verifiedAt: data.verified_at || null,
+    // null means "this source does not report it", which is not the same
+    // claim as false. Etherscan cannot speak to Sourcify provenance,
+    // full-vs-partial verification, or post-verification bytecode drift.
+    provider: data._provider || "blockscout",
     verification: {
-      isVerified: Boolean(data.is_verified),
-      isFullyVerified: Boolean(data.is_fully_verified),
-      isPartiallyVerified: Boolean(data.is_partially_verified),
-      viaSourcify: Boolean(data.is_verified_via_sourcify),
-      viaVerifierAlliance: Boolean(data.is_verified_via_verifier_alliance),
-      viaEthBytecodeDb: Boolean(data.is_verified_via_eth_bytecode_db),
-      certified: Boolean(data.certified),
-      changedBytecode: Boolean(data.is_changed_bytecode),
+      isVerified: tri(data.is_verified),
+      isFullyVerified: tri(data.is_fully_verified),
+      isPartiallyVerified: tri(data.is_partially_verified),
+      viaSourcify: tri(data.is_verified_via_sourcify),
+      viaVerifierAlliance: tri(data.is_verified_via_verifier_alliance),
+      viaEthBytecodeDb: tri(data.is_verified_via_eth_bytecode_db),
+      certified: tri(data.certified),
+      changedBytecode: tri(data.is_changed_bytecode),
     },
     proxy: {
       type: data.proxy_type || null,

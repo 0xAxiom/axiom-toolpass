@@ -19,6 +19,23 @@ const BASE_RPC_URLS = [
   "https://base.llamarpc.com",
 ].filter(Boolean);
 
+/**
+ * Provenance without the credential, and without a throw.
+ *
+ * BASE_RPC_URL can embed an API key in its path (Infura uses /v3/<key>), so
+ * only the origin may be published. new URL() throws on a malformed value,
+ * and this runs while building the response, so an unparseable env var would
+ * turn a successful call into a 500.
+ */
+function rpcOrigin(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "unknown-rpc";
+  }
+}
+
+
 const TOOL_REGISTRY = "0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1";
 const TOOL_PASS_COLLECTION = "0xfc9ce3990f85fa1a3a0ee51a710642396a6cad82";
 const CLAWBOTS_ORIGIN = "https://www.clawbots.org";
@@ -671,7 +688,7 @@ export async function checkToolReceipt(input = {}) {
     } : null,
     endpointProbe,
     evidence: {
-      rpcUrlsTried: BASE_RPC_URLS.map((url) => new URL(url).origin),
+      rpcUrlsTried: BASE_RPC_URLS.map(rpcOrigin),
       registryCall: toolId ? "getToolConfig(uint256)" : "not attempted; no toolId supplied or present in manifest",
       predicateCall: onChain?.accessPredicate ? "getCollections(uint256)" : "not attempted; no access predicate",
       manifestBytes: manifestFetch.bytes,
