@@ -557,6 +557,13 @@ export function guardX402Cost(input = {}) {
     cheapestUsdc,
     compatibleCount: compatible.length,
     requirementCount: requirements.length,
+    timing: {
+      expiredCount: requirements.filter(r => r.expired === true).length,
+      notYetValidCount: requirements.filter(r => r.notYetValid === true).length,
+      invalidWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
+      unparseableExpiryCount: requirements.filter(r => r.expiresAt != null && r.expiresAtMs == null).length,
+      unparseableValidAfterCount: requirements.filter(r => r.validAfter != null && r.validAfterMs == null).length,
+    },
     warnings,
     requirements,
     evidence: {
