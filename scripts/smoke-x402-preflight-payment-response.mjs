@@ -3,7 +3,7 @@ import { preflightX402 } from "../tools/base/x402-preflight/lib.mjs";
 
 const originalFetch = globalThis.fetch;
 try {
-  const encoded = Buffer.from(JSON.stringify({ status: "settled", transaction: "0xabc", network: "eip155:8453" }), "utf8").toString("base64url");
+  const encoded = Buffer.from(JSON.stringify({ status: "settled", transaction: "0xabc", network: "base" }), "utf8").toString("base64url");
   globalThis.fetch = async () => new Response(JSON.stringify({ x402Version: 2, accepts: [] }), {
     status: 200,
     headers: { "content-type": "application/json", "payment-response": encoded },

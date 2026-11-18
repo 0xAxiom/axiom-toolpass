@@ -153,7 +153,7 @@ function parsePaymentResponse(headers) {
       success: payload.success ?? (payload.status === "settled" ? true : null),
       status: payload.status ?? null,
       transaction: payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null,
-      network: payload.network ?? null,
+      network: normalizeNetwork(payload.network),
       error: payload.error ?? null,
       rawKeys: Object.keys(payload).sort(),
     } : null,
