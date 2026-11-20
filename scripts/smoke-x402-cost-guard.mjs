@@ -25,4 +25,14 @@ const clean = guardX402Cost({
 assert.equal(clean.evidence.resourceCredentialBindings, 0);
 assert.equal(clean.evidence.signerSafety.signerCalled, false);
 assert.equal(clean.evidence.signerSafety.paymentSubmitted, false);
-console.log("x402-cost-guard credential resource regression: pass");
+const missingPayToOptIn = guardX402Cost({
+  accepts: [{ ...base, payTo: undefined, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+  allowMissingPayTo: true,
+});
+assert.equal(missingPayToOptIn.decision, "allow");
+assert.equal(missingPayToOptIn.allowed, true);
+assert.equal(missingPayToOptIn.evidence.allowMissingPayTo, true);
+assert.equal(missingPayToOptIn.evidence.recipientCount, 0);
+
+console.log("x402-cost-guard explicit missing-payTo opt-in regression: pass");

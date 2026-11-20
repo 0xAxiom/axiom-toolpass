@@ -532,7 +532,8 @@ export function guardX402Cost(input = {}) {
   if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
 
   let decision = "deny";
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrust.allRecipientsTrusted && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
+  const recipientTrustSatisfied = recipientTrust.allRecipientsTrusted || (allowMissingPayTo && recipients.length === 0);
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete, recipientTrust });
