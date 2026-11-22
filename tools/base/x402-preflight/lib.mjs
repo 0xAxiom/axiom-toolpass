@@ -44,15 +44,22 @@ function isUnsafeResolvedAddress(address) {
       || (a === 169 && b === 254)
       || (a === 172 && b >= 16 && b <= 31)
       || (a === 192 && b === 168)
+      || (a === 192 && b === 0 && parts[2] === 2)
+      || (a === 198 && (b === 18 || b === 19))
+      || (a === 198 && b === 51 && parts[2] === 100)
+      || (a === 203 && b === 0 && parts[2] === 113)
       || (a === 100 && b >= 64 && b <= 127)
       || a >= 224;
   }
   if (version === 6) {
+    if (value.startsWith("::ffff:")) return isUnsafeResolvedAddress(value.slice(7));
     return value === "::1"
       || value === "::"
       || value.startsWith("fc")
       || value.startsWith("fd")
       || value.startsWith("fe80:")
+      || value.startsWith("2001:db8:")
+      || value.startsWith("2001:0000:")
       || value.startsWith("ff")
       || value.startsWith("::ffff:10.")
       || value.startsWith("::ffff:127.")
@@ -62,6 +69,8 @@ function isUnsafeResolvedAddress(address) {
   }
   return true;
 }
+
+export { isUnsafeResolvedAddress };
 
 async function assertSafeUrl(rawUrl) {
   let url;
