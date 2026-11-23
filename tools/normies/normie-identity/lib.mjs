@@ -48,6 +48,12 @@ function cached(cache, key, ttl, fetcher) {
   return fetcher().then((data) => {
     cache.set(key, { data, ts: Date.now() });
     return data;
+  }).catch((error) => {
+    // Keep the last verified upstream payload available during a transient
+    // outage. Never invent a value: this only returns data previously fetched
+    // successfully for the same tokenId.
+    if (hit) return hit.data;
+    throw error;
   });
 }
 
