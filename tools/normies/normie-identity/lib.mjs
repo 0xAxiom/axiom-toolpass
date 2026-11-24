@@ -17,6 +17,8 @@ const CACHE_TTL_MS = 300_000; // 5 min — respect 60 req/min rate limit
 
 const identityCache = new Map();
 const infoCache = new Map();
+const identityInflight = new Map();
+const infoInflight = new Map();
 
 async function fetchJson(url) {
   let r;
@@ -42,10 +44,13 @@ async function fetchJson(url) {
   return r.json();
 }
 
-function cached(cache, key, ttl, fetcher) {
+function cached(cache, inflight, key, ttl, fetcher) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.ts < ttl) return Promise.resolve(hit.data);
-  return fetcher().then((data) => {
+  const pending = inflight.get(key);
+  if (pending) return pending;
+
+  const request = fetcher().then((data) => {
     cache.set(key, { data, ts: Date.now() });
     return data;
   }).catch((error) => {
@@ -54,17 +59,21 @@ function cached(cache, key, ttl, fetcher) {
     // successfully for the same tokenId.
     if (hit) return hit.data;
     throw error;
+  }).finally(() => {
+    inflight.delete(key);
   });
+  inflight.set(key, request);
+  return request;
 }
 
 export async function getIdentity(tokenId) {
-  return cached(identityCache, tokenId, CACHE_TTL_MS, () =>
+  return cached(identityCache, identityInflight, tokenId, CACHE_TTL_MS, () =>
     fetchJson(`${NORMIES_API}/agents/identity/${tokenId}`),
   );
 }
 
 export async function getInfo(tokenId) {
-  return cached(infoCache, tokenId, CACHE_TTL_MS, () =>
+  return cached(infoCache, infoInflight, tokenId, CACHE_TTL_MS, () =>
     fetchJson(`${NORMIES_API}/agents/info/${tokenId}`),
   );
 }
