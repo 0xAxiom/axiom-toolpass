@@ -14,6 +14,7 @@
 
 const NORMIES_API = "https://api.normies.art";
 const CACHE_TTL_MS = 300_000; // 5 min — respect 60 req/min rate limit
+const MAX_CACHE_ENTRIES = 256; // bound module-scope memory under broad token scans
 
 const identityCache = new Map();
 const infoCache = new Map();
@@ -46,12 +47,18 @@ async function fetchJson(url) {
 
 function cached(cache, inflight, key, ttl, fetcher) {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.ts < ttl) return Promise.resolve(hit.data);
+  if (hit && Date.now() - hit.ts < ttl) {
+    // Refresh insertion order so frequently used identities survive bounded eviction.
+    cache.delete(key);
+    cache.set(key, hit);
+    return Promise.resolve(hit.data);
+  }
   const pending = inflight.get(key);
   if (pending) return pending;
 
   const request = fetcher().then((data) => {
     cache.set(key, { data, ts: Date.now() });
+    while (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
     return data;
   }).catch((error) => {
     // Keep the last verified upstream payload available during a transient
