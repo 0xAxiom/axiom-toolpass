@@ -953,6 +953,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const requirementResourcePaths = [...new Set(normalized.map(r => pathFromResource(r.resource)).filter(Boolean))];
   const requirementResourceProtocols = [...new Set(normalized.map(r => protocolFromResource(r.resource)).filter(Boolean))];
   const resourceHostMismatches = requirementResourceHosts.filter(host => host !== url.hostname.toLowerCase());
+  const resourcePathMismatches = requirementResourcePaths.filter(path => path !== `${url.pathname || "/"}${url.search || ""}`);
   const missingResourceBindings = normalized.filter(r => !r.resource).length;
   const unparsableResourceBindings = normalized.filter(r => r.resource && hostnameFromResource(r.resource) == null).length;
   const insecureResourceBindings = normalized.filter(r => r.resource && protocolFromResource(r.resource) !== "https:").length;
@@ -990,6 +991,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (res.status === 402 && !challengeConsistency.versionHeaderPresent) warnings.push("402 response omits x-402-version header");
   if (bodyTruncated) warnings.push("response body exceeded safe preflight read cap and was truncated");
   if (resourceHostMismatches.length > 0) warnings.push("one or more payment requirement resource hosts differ from the probed endpoint host");
+  if (resourcePathMismatches.length > 0) warnings.push("one or more payment requirement resource paths differ from the probed endpoint path");
   if (redirect?.warning) warnings.push(redirect.warning);
   warnings.push(...challengeConsistency.mismatches);
 
@@ -1037,6 +1039,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       requirementResourcePaths,
       requirementResourceProtocols,
       resourceHostMismatches,
+      resourcePathMismatches,
       missingResourceBindings,
       unparsableResourceBindings,
       insecureResourceBindings,

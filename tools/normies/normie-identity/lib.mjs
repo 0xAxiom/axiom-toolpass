@@ -14,9 +14,12 @@
 
 const NORMIES_API = "https://api.normies.art";
 const CACHE_TTL_MS = 300_000; // 5 min — respect 60 req/min rate limit
+const MAX_CACHE_ENTRIES = 256; // bound module-scope memory under broad token scans
 
 const identityCache = new Map();
 const infoCache = new Map();
+const identityInflight = new Map();
+const infoInflight = new Map();
 
 async function fetchJson(url) {
   let r;
@@ -42,23 +45,42 @@ async function fetchJson(url) {
   return r.json();
 }
 
-function cached(cache, key, ttl, fetcher) {
+function cached(cache, inflight, key, ttl, fetcher) {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.ts < ttl) return Promise.resolve(hit.data);
-  return fetcher().then((data) => {
+  if (hit && Date.now() - hit.ts < ttl) {
+    // Refresh insertion order so frequently used identities survive bounded eviction.
+    cache.delete(key);
+    cache.set(key, hit);
+    return Promise.resolve(hit.data);
+  }
+  const pending = inflight.get(key);
+  if (pending) return pending;
+
+  const request = fetcher().then((data) => {
     cache.set(key, { data, ts: Date.now() });
+    while (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
     return data;
+  }).catch((error) => {
+    // Keep the last verified upstream payload available during a transient
+    // outage. Never invent a value: this only returns data previously fetched
+    // successfully for the same tokenId.
+    if (hit) return hit.data;
+    throw error;
+  }).finally(() => {
+    inflight.delete(key);
   });
+  inflight.set(key, request);
+  return request;
 }
 
 export async function getIdentity(tokenId) {
-  return cached(identityCache, tokenId, CACHE_TTL_MS, () =>
+  return cached(identityCache, identityInflight, tokenId, CACHE_TTL_MS, () =>
     fetchJson(`${NORMIES_API}/agents/identity/${tokenId}`),
   );
 }
 
 export async function getInfo(tokenId) {
-  return cached(infoCache, tokenId, CACHE_TTL_MS, () =>
+  return cached(infoCache, infoInflight, tokenId, CACHE_TTL_MS, () =>
     fetchJson(`${NORMIES_API}/agents/info/${tokenId}`),
   );
 }
