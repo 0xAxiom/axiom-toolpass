@@ -534,6 +534,9 @@ export function inspectEndpointPaymentHeader(headers) {
 }
 
 function exampleForProperty(name, schema = {}) {
+  if (schema.example !== undefined) return schema.example;
+  if (Array.isArray(schema.examples) && schema.examples.length) return schema.examples[0];
+  if (schema.default !== undefined) return schema.default;
   if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
   if (Array.isArray(schema.oneOf) && schema.oneOf.length) return exampleForProperty(name, schema.oneOf[0]);
   if (Array.isArray(schema.anyOf) && schema.anyOf.length) return exampleForProperty(name, schema.anyOf[0]);
@@ -555,9 +558,16 @@ function exampleForProperty(name, schema = {}) {
   return "AXIOM";
 }
 
-function exampleBodyFromManifest(manifest) {
-  const inputs = manifest?.inputs;
-  if (!inputs || inputs.type !== "object") return {};
+export function exampleBodyFromManifest(manifest) {
+  let inputs = manifest?.inputs ?? manifest?.inputSchema;
+  if (!inputs || typeof inputs !== "object") return {};
+  if (Array.isArray(inputs.anyOf) || Array.isArray(inputs.oneOf)) {
+    const branches = inputs.anyOf ?? inputs.oneOf;
+    inputs = branches.find(branch => branch && typeof branch === "object" && branch.type === "object" && Array.isArray(branch.required))
+      ?? branches.find(branch => branch && typeof branch === "object")
+      ?? inputs;
+  }
+  if (inputs.type !== "object") return {};
   const required = Array.isArray(inputs.required) ? inputs.required : [];
   const properties = inputs.properties || {};
   const body = {};
