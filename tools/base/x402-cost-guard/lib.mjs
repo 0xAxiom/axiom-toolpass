@@ -320,7 +320,7 @@ function normalizeReceiverAuthorizer(value) {
   return /^0x[a-f0-9]{40}$/.test(normalized) ? normalized : String(value).trim();
 }
 
-function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo }) {
+function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo, expectedResourceHost }) {
   const amountRaw = req.maxAmountRequired ?? req.amount ?? req.price ?? null;
   const usdc = atomicUsdcToDecimal(amountRaw);
   const amountMismatch = amountAliasMismatch(req);
@@ -336,6 +336,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const nowMs = Date.now();
   const preferredNetworkNorm = normalizeNetwork(preferredNetwork);
   const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
+  const expectedPayToNorm = expectedPayTo == null || expectedPayTo === "" ? null : String(expectedPayTo).trim().toLowerCase();
+  const expectedResourceHostNorm = expectedResourceHost == null || expectedResourceHost === "" ? null : String(expectedResourceHost).trim().toLowerCase();
 
   const networkCompatible = network === preferredNetworkNorm;
   const assetCompatible = Boolean(assetNorm) && assetNorm === preferredAssetNorm;
@@ -346,6 +348,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const resourceCredentials = credentialsFromResource(req.resource);
   const resourcePath = pathFromResource(req.resource);
   const resourceBound = Boolean(resourceHost);
+  const resourceHostCompatible = !expectedResourceHostNorm || resourceHost === expectedResourceHostNorm;
+  const expectedPayToCompatible = !expectedPayToNorm || normalizeAddress(payTo) === expectedPayToNorm;
   const resourceProtocolOk = resourceProtocol === "https:";
   const resourceCredentialsOk = resourceCredentials !== true;
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
@@ -354,7 +358,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const validAfterValid = validAfter == null || validAfterMs != null;
   const notYetValid = validAfterMs == null ? null : validAfterMs > nowMs;
   const invalidTimingWindow = expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && !amountMismatch && resourceBound && resourceProtocolOk && resourceCredentialsOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && !amountMismatch && resourceBound && resourceHostCompatible && expectedPayToCompatible && resourceProtocolOk && resourceCredentialsOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -368,6 +372,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (!resourceBound) warnings.push("missing resource host binding");
   if (req.resource && resourceProtocol !== "https:") warnings.push("resource binding is not HTTPS");
   if (resourceCredentials === true) warnings.push("resource binding contains URL credentials");
+  if (!resourceHostCompatible) warnings.push("resource host does not match expectedResourceHost");
+  if (!expectedPayToCompatible) warnings.push("payTo recipient does not match expectedPayTo");
   if (!expiryValid) warnings.push("unparseable expiry");
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
@@ -390,6 +396,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     resourceProtocol,
     resourceCredentials,
     resourceHost,
+    expectedResourceHost: expectedResourceHostNorm,
+    expectedPayTo: expectedPayToNorm,
     resourcePath,
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
@@ -469,6 +477,8 @@ export function guardX402Cost(input = {}) {
     preferredNetwork = "eip155:8453",
     preferredAsset = BASE_USDC,
     allowMissingPayTo = false,
+    expectedPayTo = null,
+    expectedResourceHost = null,
   } = input;
   if (!Array.isArray(accepts) || accepts.length === 0) {
     const e = new Error("accepts or envelope must contain a non-empty x402 payment requirements array");
@@ -477,7 +487,7 @@ export function guardX402Cost(input = {}) {
     throw e;
   }
 
-  const requirements = accepts.map((req, index) => normalizeRequirement(req || {}, index, { preferredNetwork, preferredAsset, allowMissingPayTo }));
+  const requirements = accepts.map((req, index) => normalizeRequirement(req || {}, index, { preferredNetwork, preferredAsset, allowMissingPayTo, expectedPayTo, expectedResourceHost }));
   const compatible = requirements.filter(r => r.compatible).sort((a, b) => a.usdc - b.usdc);
   const cheapestCompatible = compatible[0] || null;
   const cheapestUsdc = cheapestCompatible?.usdc ?? null;
@@ -522,6 +532,8 @@ export function guardX402Cost(input = {}) {
   if (receiverAuthorizerExplicitlyUnbound) warnings.push("receiverAuthorizer is present; callers must explicitly bind the intended receiver authorizer before signing");
   if (recipientTrust.unknownRecipients.length > 0) warnings.push("one or more payTo recipients are not in the trusted receiver set");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (expectedPayTo && recipients.some(recipient => normalizeAddress(recipient) !== normalizeAddress(expectedPayTo))) warnings.push("one or more payTo recipients differ from expectedPayTo");
+  if (expectedResourceHost && resourceHosts.some(host => host !== String(expectedResourceHost).trim().toLowerCase())) warnings.push("one or more resource hosts differ from expectedResourceHost");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
   if (resourcePathDrift) warnings.push("multiple resource paths were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
@@ -571,6 +583,8 @@ export function guardX402Cost(input = {}) {
       preferredNetwork: normalizeNetwork(preferredNetwork),
       preferredAsset: String(preferredAsset || BASE_USDC),
       allowMissingPayTo,
+      expectedPayTo: expectedPayTo == null ? null : String(expectedPayTo).trim().toLowerCase(),
+      expectedResourceHost: expectedResourceHost == null ? null : String(expectedResourceHost).trim().toLowerCase(),
       signerSafety,
       inputSource: source,
       inputCount: accepts.length,

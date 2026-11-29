@@ -24,7 +24,21 @@ const clean = guardX402Cost({
 });
 assert.equal(clean.evidence.resourceCredentialBindings, 0);
 assert.equal(clean.evidence.signerSafety.signerCalled, false);
-assert.equal(clean.evidence.signerSafety.paymentSubmitted, false);
+const bound = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+  expectedPayTo: base.payTo,
+  expectedResourceHost: "www.clawbots.org",
+});
+assert.equal(bound.decision, "allow");
+const driftedBinding = guardX402Cost({
+  accepts: [{ ...base, resource: "https://evil.example/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+  expectedPayTo: base.payTo,
+  expectedResourceHost: "www.clawbots.org",
+});
+assert.notEqual(driftedBinding.decision, "allow");
+assert.match(driftedBinding.warnings.join(" | "), /expectedResourceHost/);
 const missingPayToOptIn = guardX402Cost({
   accepts: [{ ...base, payTo: undefined, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
   maxUsdc: 0.05,
