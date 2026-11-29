@@ -563,9 +563,9 @@ export function exampleBodyFromManifest(manifest) {
   if (!inputs || typeof inputs !== "object") return {};
   if (Array.isArray(inputs.anyOf) || Array.isArray(inputs.oneOf)) {
     const branches = inputs.anyOf ?? inputs.oneOf;
-    inputs = branches.find(branch => branch && typeof branch === "object" && branch.type === "object" && Array.isArray(branch.required))
-      ?? branches.find(branch => branch && typeof branch === "object")
-      ?? inputs;
+    const branch = branches.find(candidate => candidate && typeof candidate === "object" && candidate.type === "object" && Array.isArray(candidate.required))
+      ?? branches.find(candidate => candidate && typeof candidate === "object");
+    if (branch) inputs = { ...inputs, ...branch, properties: branch.properties || inputs.properties || {} };
   }
   if (inputs.type !== "object") return {};
   const required = Array.isArray(inputs.required) ? inputs.required : [];
@@ -577,45 +577,83 @@ export function exampleBodyFromManifest(manifest) {
   return body;
 }
 
+function schemaForRequiredProperty(manifest, key) {
+  const inputs = manifest?.inputs ?? manifest?.inputSchema;
+  if (!inputs || typeof inputs !== "object") return {};
+  const properties = inputs.properties || {};
+  return properties[key] || {};
+}
+
+function hasPostPreferredInput(manifest, body) {
+  const inputs = manifest?.inputs ?? manifest?.inputSchema;
+  const required = Array.isArray(inputs?.required) ? inputs.required : Object.keys(body);
+  return required.some((key) => {
+    const schema = schemaForRequiredProperty(manifest, key);
+    return ["array", "object", "integer", "number", "boolean"].includes(schema.type);
+  });
+}
+
+function queryValue(value) {
+  return value !== null && typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+export function requestPlansFromManifest(endpoint, manifest) {
+  const body = exampleBodyFromManifest(manifest);
+  const declaredMethods = [manifest?.method, ...(Array.isArray(manifest?.methods) ? manifest.methods : [])]
+    .filter((method) => typeof method === "string")
+    .map((method) => method.toUpperCase());
+  const query = new URL(endpoint);
+  for (const [key, value] of Object.entries(body)) query.searchParams.set(key, queryValue(value));
+  const getPlan = { method: "GET", url: query.toString(), body: null };
+  const postPlan = { method: "POST", url: endpoint, body };
+  if (declaredMethods.includes("POST") && !declaredMethods.includes("GET")) return [postPlan];
+  if (declaredMethods.includes("GET") && !declaredMethods.includes("POST")) return [getPlan];
+  if (hasPostPreferredInput(manifest, body)) return [postPlan, getPlan];
+  return [getPlan, postPlan];
+}
+
 async function probeEndpoint(endpoint, timeoutMs, manifest = null) {
   if (!endpoint || !/^https:\/\//i.test(endpoint)) {
     return { attempted: false, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: null, error: "missing_https_endpoint" };
   }
-  const started = Date.now();
-  const body = exampleBodyFromManifest(manifest);
-  try {
-    await assertSafeEndpointHost(endpoint);
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify(body),
-      redirect: "manual",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    const text = await res.text();
-    const json = parseJsonSafe(text);
-    const paymentHeader = inspectEndpointPaymentHeader(res.headers);
-    const requirements = extractEndpointRequirements(res.status, res.headers, json) || [];
-    return {
-      attempted: true,
-      status: res.status,
-      paymentRequired: res.status === 402 || requirements.length > 0,
-      requirementCount: requirements.length,
-      networks: [...new Set(requirements.map((r) => r?.network).filter(Boolean))],
-      payTo: [...new Set(requirements.map((r) => String(r?.payTo || "").toLowerCase()).filter(Boolean))],
-      paymentHeader: paymentHeader.headerName,
-      rawJsonPaymentHeader: paymentHeader.rawJsonPaymentHeader,
-      latencyMs: Date.now() - started,
-      error: null,
-      request: {
-        method: "POST",
-        body,
-        bodyKeys: Object.keys(body).sort(),
-      },
-    };
-  } catch (err) {
-    return { attempted: true, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: Date.now() - started, error: err.name === "AbortError" ? "timeout" : err.message, request: { method: "POST", body, bodyKeys: Object.keys(body).sort() } };
+  await assertSafeEndpointHost(endpoint);
+  const plans = requestPlansFromManifest(endpoint, manifest);
+  let lastResult = null;
+  for (const plan of plans) {
+    const started = Date.now();
+    try {
+      const headers = { accept: "application/json" };
+      if (plan.method === "POST") headers["content-type"] = "application/json";
+      const res = await fetch(plan.url, {
+        method: plan.method,
+        headers,
+        ...(plan.method === "POST" ? { body: JSON.stringify(plan.body) } : {}),
+        redirect: "manual",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const text = await res.text();
+      const json = parseJsonSafe(text);
+      const paymentHeader = inspectEndpointPaymentHeader(res.headers);
+      const requirements = extractEndpointRequirements(res.status, res.headers, json) || [];
+      lastResult = {
+        attempted: true,
+        status: res.status,
+        paymentRequired: res.status === 402 || requirements.length > 0,
+        requirementCount: requirements.length,
+        networks: [...new Set(requirements.map((r) => r?.network).filter(Boolean))],
+        payTo: [...new Set(requirements.map((r) => String(r?.payTo || "").toLowerCase()).filter(Boolean))],
+        paymentHeader: paymentHeader.headerName,
+        rawJsonPaymentHeader: paymentHeader.rawJsonPaymentHeader,
+        latencyMs: Date.now() - started,
+        error: null,
+        request: { method: plan.method, url: plan.url, body: plan.body, bodyKeys: Object.keys(plan.body || {}).sort() },
+      };
+      if (res.status !== 400 && res.status !== 405) return lastResult;
+    } catch (err) {
+      lastResult = { attempted: true, status: null, paymentRequired: false, requirementCount: 0, networks: [], payTo: [], latencyMs: Date.now() - started, error: err.name === "AbortError" ? "timeout" : err.message, request: { method: plan.method, url: plan.url, body: plan.body, bodyKeys: Object.keys(plan.body || {}).sort() } };
+    }
   }
+  return lastResult;
 }
 
 export async function checkToolReceipt(input = {}) {
