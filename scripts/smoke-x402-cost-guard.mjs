@@ -39,6 +39,14 @@ const driftedBinding = guardX402Cost({
 });
 assert.notEqual(driftedBinding.decision, "allow");
 assert.match(driftedBinding.warnings.join(" | "), /expectedResourceHost/);
+assert.throws(
+  () => guardX402Cost({ accepts: [base], expectedPayTo: "not-an-address" }),
+  /expectedPayTo must be a 0x-prefixed EVM address/,
+);
+assert.throws(
+  () => guardX402Cost({ accepts: [base], expectedResourceHost: "https://www.clawbots.org/path" }),
+  /expectedResourceHost must be a hostname/,
+);
 const missingPayToOptIn = guardX402Cost({
   accepts: [{ ...base, payTo: undefined, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
   maxUsdc: 0.05,

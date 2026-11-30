@@ -27,6 +27,22 @@ function normalizeAddress(value) {
   return String(value).trim().toLowerCase();
 }
 
+function normalizeExpectedPayTo(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toLowerCase();
+  if (!/^0x[a-f0-9]{40}$/.test(normalized)) throw new Error("expectedPayTo must be a 0x-prefixed EVM address");
+  return normalized;
+}
+
+function normalizeExpectedResourceHost(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toLowerCase();
+  if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(normalized) || normalized.includes("..")) {
+    throw new Error("expectedResourceHost must be a hostname without scheme, path, or credentials");
+  }
+  return normalized;
+}
+
 function recipientTrustEvidence(recipients) {
   const normalized = [...new Set(recipients.map(normalizeAddress).filter(Boolean))];
   const trustedRecipients = normalized.filter(address => TRUSTED_RECIPIENTS.has(address));
@@ -336,8 +352,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const nowMs = Date.now();
   const preferredNetworkNorm = normalizeNetwork(preferredNetwork);
   const preferredAssetNorm = String(preferredAsset || BASE_USDC).toLowerCase();
-  const expectedPayToNorm = expectedPayTo == null || expectedPayTo === "" ? null : String(expectedPayTo).trim().toLowerCase();
-  const expectedResourceHostNorm = expectedResourceHost == null || expectedResourceHost === "" ? null : String(expectedResourceHost).trim().toLowerCase();
+  const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
+  const expectedResourceHostNorm = normalizeExpectedResourceHost(expectedResourceHost);
 
   const networkCompatible = network === preferredNetworkNorm;
   const assetCompatible = Boolean(assetNorm) && assetNorm === preferredAssetNorm;
