@@ -39,6 +39,26 @@ const driftedBinding = guardX402Cost({
 });
 assert.notEqual(driftedBinding.decision, "allow");
 assert.match(driftedBinding.warnings.join(" | "), /expectedResourceHost/);
+
+const methodDrift = guardX402Cost({
+  accepts: [
+    { ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", method: "POST" },
+    { ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", httpMethod: "GET" },
+  ],
+  maxUsdc: 0.05,
+});
+assert.notEqual(methodDrift.decision, "allow");
+assert.equal(methodDrift.evidence.resourceMethodDrift, true);
+assert.deepEqual(methodDrift.evidence.resourceMethods, ["POST", "GET"]);
+assert.match(methodDrift.warnings.join(" | "), /multiple resource methods/);
+
+const methodAlias = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", httpMethod: "POST" }],
+  maxUsdc: 0.05,
+});
+assert.equal(methodAlias.decision, "allow");
+assert.deepEqual(methodAlias.evidence.resourceMethods, ["POST"]);
+
 assert.throws(
   () => guardX402Cost({ accepts: [base], expectedPayTo: "not-an-address" }),
   /expectedPayTo must be a 0x-prefixed EVM address/,

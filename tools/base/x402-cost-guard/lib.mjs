@@ -363,6 +363,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const resourceProtocol = protocolFromResource(req.resource);
   const resourceCredentials = credentialsFromResource(req.resource);
   const resourcePath = pathFromResource(req.resource);
+  const resourceMethod = req.method ?? req.httpMethod ?? req.requestMethod ?? req.extra?.method ?? req.extra?.httpMethod ?? null;
   const resourceBound = Boolean(resourceHost);
   const resourceHostCompatible = !expectedResourceHostNorm || resourceHost === expectedResourceHostNorm;
   const expectedPayToCompatible = !expectedPayToNorm || normalizeAddress(payTo) === expectedPayToNorm;
@@ -415,6 +416,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     expectedResourceHost: expectedResourceHostNorm,
     expectedPayTo: expectedPayToNorm,
     resourcePath,
+    resourceMethod: resourceMethod == null ? null : String(resourceMethod).trim().toUpperCase(),
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -437,6 +439,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
   const uniqueReceiverAuthorizers = [...new Set(requirements.map(r => r.receiverAuthorizer).filter(Boolean).map(String))];
   const uniqueResourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   const uniqueResourcePaths = [...new Set(requirements.map(r => r.resourcePath).filter(Boolean).map(String))];
+  const uniqueResourceMethods = [...new Set(requirements.map(r => r.resourceMethod).filter(Boolean).map(String))];
   if (requirements.length === 0) reasons.push("no payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (cheapestCompatible?.usdc != null && cheapestCompatible.usdc > maxUsdc) reasons.push("cheapest compatible requirement exceeds maxUsdc");
@@ -451,6 +454,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
   if (recipientTrust?.unknownRecipients?.length > 0) reasons.push("one or more payTo recipients are not in the trusted receiver set");
   if (uniqueResourceHosts.length > 1) reasons.push("multiple resource hosts were present");
   if (uniqueResourcePaths.length > 1) reasons.push("multiple resource paths were present");
+  if (uniqueResourceMethods.length > 1) reasons.push("multiple resource methods were present");
   if (responseIntegrityIncomplete) reasons.push("response-integrity metadata must be complete before signing");
 
   const nextStep = decision === "allow"
@@ -518,12 +522,14 @@ export function guardX402Cost(input = {}) {
   const resourceProtocols = [...new Set(requirements.map(r => r.resourceProtocol).filter(Boolean).map(String))];
   const resourceCredentialBindings = requirements.filter(r => r.resourceCredentials === true).length;
   const resourcePaths = [...new Set(requirements.map(r => r.resourcePath).filter(Boolean).map(String))];
+  const resourceMethods = [...new Set(requirements.map(r => r.resourceMethod).filter(Boolean).map(String))];
   const recipientDrift = recipients.length > 1;
   const receiverAuthorizerDrift = receiverAuthorizers.length > 1;
   const receiverAuthorizerPresent = receiverAuthorizers.length > 0;
   const receiverAuthorizerExplicitlyUnbound = receiverAuthorizerPresent;
   const resourceHostDrift = resourceHosts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
+  const resourceMethodDrift = resourceMethods.length > 1;
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
 
@@ -552,6 +558,7 @@ export function guardX402Cost(input = {}) {
   if (expectedResourceHost && resourceHosts.some(host => host !== String(expectedResourceHost).trim().toLowerCase())) warnings.push("one or more resource hosts differ from expectedResourceHost");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
   if (resourcePathDrift) warnings.push("multiple resource paths were present");
+  if (resourceMethodDrift) warnings.push("multiple resource methods were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
   if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
@@ -561,7 +568,7 @@ export function guardX402Cost(input = {}) {
 
   let decision = "deny";
   const recipientTrustSatisfied = recipientTrust.allRecipientsTrusted || (allowMissingPayTo && recipients.length === 0);
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourcePathDrift && !resourceMethodDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete, recipientTrust });
@@ -618,6 +625,8 @@ export function guardX402Cost(input = {}) {
       resourceHosts,
       resourcePaths,
       resourcePathDrift,
+      resourceMethods,
+      resourceMethodDrift,
       nearExpiryCount,
       cheapestCompatibleNearExpiry,
       responseIntegrityIncomplete,
