@@ -14,6 +14,8 @@ assert.deepEqual(exampleBodyFromManifest({
 
 assert.deepEqual(exampleBodyFromManifest({
   inputSchema: {
+    type: "object",
+    properties: { stale: { type: "string", example: "must-not-leak" } },
     anyOf: [
       { type: "object", required: ["question"], properties: { question: { type: "string", example: "verify" } } },
       { type: "object", required: ["url"], properties: { url: { type: "string", example: "https://example.com" } } },

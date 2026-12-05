@@ -563,9 +563,9 @@ export function exampleBodyFromManifest(manifest) {
   if (!inputs || typeof inputs !== "object") return {};
   if (Array.isArray(inputs.anyOf) || Array.isArray(inputs.oneOf)) {
     const branches = inputs.anyOf ?? inputs.oneOf;
-    const branch = branches.find(candidate => candidate && typeof candidate === "object" && candidate.type === "object" && Array.isArray(candidate.required))
-      ?? branches.find(candidate => candidate && typeof candidate === "object");
-    if (branch) inputs = { ...inputs, ...branch, properties: branch.properties || inputs.properties || {} };
+    inputs = branches.find(branch => branch && typeof branch === "object" && branch.type === "object" && Array.isArray(branch.required))
+      ?? branches.find(branch => branch && typeof branch === "object")
+      ?? inputs;
   }
   if (inputs.type !== "object") return {};
   const required = Array.isArray(inputs.required) ? inputs.required : [];
