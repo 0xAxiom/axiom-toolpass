@@ -807,7 +807,7 @@ if (fs.existsSync(costGuardLibPath)) {
 const preflightLibPath = path.join(ROOT, "tools/base/x402-preflight/lib.mjs");
 if (fs.existsSync(preflightLibPath)) {
   const lib = fs.readFileSync(preflightLibPath, "utf8");
-  for (const guard of ["node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "unsafe_resolved_host", "await assertSafeUrl(rawUrl)"]) {
+  for (const guard of ["node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "unsafe_resolved_host", "url_credentials_not_allowed", "URL credentials are not allowed", "await assertSafeUrl(rawUrl)"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-preflight/lib.mjs: DNS-aware private-host guard missing ${JSON.stringify(guard)}`);
     }
