@@ -16,6 +16,8 @@ const credentialed = guardX402Cost({
 assert.equal(credentialed.decision, "deny");
 assert.equal(credentialed.evidence.resourceCredentialBindings, 1);
 assert.equal(credentialed.evidence.signerSafety.mayInvokeSigner, false);
+assert.equal(credentialed.evidence.signerSafety.noSignerCalledOnDenyOrReview, true);
+assert.equal(credentialed.actionPlan.signerSafety.noSignerCalledOnDenyOrReview, true);
 assert.match(credentialed.warnings.join(" | "), /userinfo-bearing resources/);
 
 const clean = guardX402Cost({
@@ -25,6 +27,8 @@ const clean = guardX402Cost({
 assert.equal(clean.evidence.resourceCredentialBindings, 0);
 assert.equal(clean.evidence.signerSafety.signerCalled, false);
 assert.equal(clean.evidence.signerSafety.paymentSubmitted, false);
+assert.equal(clean.evidence.signerSafety.noSignerCalledOnDenyOrReview, false);
+assert.equal(clean.actionPlan.signerSafety.noSignerCalledOnDenyOrReview, false);
 const missingPayToOptIn = guardX402Cost({
   accepts: [{ ...base, payTo: undefined, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
   maxUsdc: 0.05,
