@@ -442,6 +442,7 @@ function buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, 
     signerGate: decision === "allow"
       ? "caller_may_prepare_signature_after_rebinding_selected_requirement"
       : "do_not_invoke_signer_until_verdict_changes",
+    noSignerCalledOnDenyOrReview: decision !== "allow",
   };
 
   return {
