@@ -87,6 +87,10 @@ async function assertSafeUrl(rawUrl) {
     failSafeUrl("url must use https://", "https_required");
   }
 
+  if (url.username || url.password) {
+    failSafeUrl("URL credentials are not allowed; use an HTTPS URL without userinfo", "url_credentials_not_allowed");
+  }
+
   const host = url.hostname.toLowerCase();
   if (!host || PRIVATE_HOST_RE.test(host)) {
     failSafeUrl("private, localhost, and link-local hosts are not allowed", "unsafe_host");
