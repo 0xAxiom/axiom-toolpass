@@ -510,6 +510,7 @@ function normalizeRequirement(req) {
     amountAliasMismatch: amountMismatch,
     resource: req.resource ?? null,
     resourceProtocol: protocolFromResource(req.resource),
+    resourceCredentials: credentialsFromResource(req.resource),
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -549,6 +550,16 @@ function protocolFromResource(value) {
     return new URL(String(value)).protocol.toLowerCase();
   } catch {
     return null;
+  }
+}
+
+function credentialsFromResource(value) {
+  if (value == null || value === "") return false;
+  try {
+    const url = new URL(String(value));
+    return Boolean(url.username || url.password);
+  } catch {
+    return false;
   }
 }
 
@@ -735,6 +746,10 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     }
     if (expectedResourcePath && resourcePath !== expectedResourcePath) {
       failures.push(`requirement[${index}] resource path ${resourcePath || "<missing>"} does not match expected.resourcePath ${expectedResourcePath}`);
+      matches = false;
+    }
+    if (requirement.resource && requirement.resourceCredentials) {
+      failures.push(`requirement[${index}] resource contains URL credentials; do not invoke signer for userinfo-bearing resources`);
       matches = false;
     }
     if (requirement.resource && resourceProtocol !== "https:") {
@@ -960,6 +975,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const missingResourceBindings = normalized.filter(r => !r.resource).length;
   const unparsableResourceBindings = normalized.filter(r => r.resource && hostnameFromResource(r.resource) == null).length;
   const insecureResourceBindings = normalized.filter(r => r.resource && protocolFromResource(r.resource) !== "https:").length;
+  const resourceCredentialBindings = normalized.filter(r => r.resourceCredentials === true).length;
   const requirementFingerprints = normalized.map(fingerprintRequirement);
   const requirementHashesSha256 = normalized.map(hashRequirement);
   const callerChecks = evaluateCallerExpectations(expected, normalized, url);
@@ -982,6 +998,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
   if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
   if (insecureResourceBindings > 0) warnings.push("one or more payment requirement resource bindings are not HTTPS; do not invoke a signer for non-HTTPS resources");
+  if (resourceCredentialBindings > 0) warnings.push("one or more payment requirement resource bindings contain URL credentials; do not invoke a signer for userinfo-bearing resources");
   if (requirementResourceHosts.length > 1) warnings.push("multiple payment requirement resource hosts present; caller must bind one explicit endpoint host before signing");
   if (requirementResourcePaths.length > 1) warnings.push("multiple payment requirement resource paths present; caller must bind one explicit endpoint path before signing");
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
@@ -1046,6 +1063,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
       missingResourceBindings,
       unparsableResourceBindings,
       insecureResourceBindings,
+      resourceCredentialBindings,
       invalidTimingWindowCount: normalized.filter(r => r.invalidTimingWindow === true).length,
       requirementFingerprints,
       requirementHashesSha256,

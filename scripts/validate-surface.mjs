@@ -224,6 +224,9 @@ const runtimeSentinelChecks = [
       "parsePaymentResponse",
       "paymentResponse",
       "payment-response",
+      "credentialsFromResource",
+      "resourceCredentialBindings",
+      "userinfo-bearing resources",
     ],
   },
   {
