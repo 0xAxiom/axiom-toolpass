@@ -154,6 +154,15 @@ function parseJsonOrBase64Json(text) {
   }
 }
 
+function classifyPaymentFlow(payload) {
+  if (!payload || typeof payload !== "object") return "unknown";
+  const status = typeof payload.status === "string" ? payload.status.toLowerCase() : "";
+  if (payload.pending === true || status === "settlement_pending" || status === "pending") return "settlement_pending";
+  if (payload.success === true || status === "settled" || status === "success") return "settled";
+  if (payload.success === false || payload.error || status === "failed" || status === "rejected") return "failed";
+  return "unknown";
+}
+
 function parsePaymentResponse(headers) {
   const raw = pickHeader(headers, "payment-response") || pickHeader(headers, "x-payment-response");
   if (!raw) return { present: false, parseable: false, raw: null, payload: null };
@@ -165,6 +174,7 @@ function parsePaymentResponse(headers) {
     payload: payload && typeof payload === "object" ? {
       success: payload.success ?? (payload.status === "settled" ? true : null),
       status: payload.status ?? null,
+      paymentFlow: classifyPaymentFlow(payload),
       transaction: payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null,
       network: normalizeNetwork(payload.network),
       error: payload.error ?? null,
