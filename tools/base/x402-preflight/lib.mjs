@@ -20,6 +20,7 @@ const MAX_REQUEST_BODY_DEPTH = 8;
 const PRIVATE_HOST_RE = /(^localhost$|\.local$|^127\.|^10\.|^0\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\.|^\[?::1\]?$)/i;
 const IP_LITERAL_RE = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[0-9a-f:]+\]$/i;
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
+const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 
 function failSafeUrl(message, code) {
   const e = new Error(message);
@@ -717,6 +718,13 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
       warnings.push(`requirement[${index}] maxAmountRequired is not an atomic USDC integer; caller must not sign until amount is understood`);
       matches = false;
     }
+    if (requirement.asset == null || String(requirement.asset).trim() === "") {
+      failures.push(`requirement[${index}] payment asset is missing; Base USDC must be explicit before signing`);
+      matches = false;
+    } else if (String(requirement.asset).toLowerCase() !== BASE_USDC) {
+      failures.push(`requirement[${index}] payment asset ${requirement.asset} is not Base USDC`);
+      matches = false;
+    }
     if (expectedNetwork && requirement.network !== expectedNetwork) {
       failures.push(`requirement[${index}] network ${requirement.network || "<missing>"} does not match expected.network ${expectedNetwork}`);
       matches = false;
@@ -976,7 +984,8 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   const warnings = [];
   if (normalized.some(r => r.scheme && r.scheme !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
   if (normalized.some(r => !r.network)) warnings.push("one or more payment requirements omit network");
-  if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset");
+  if (normalized.some(r => !r.asset)) warnings.push("one or more payment requirements omit payment asset; Base USDC must be explicit before signing");
+  if (normalized.some(r => r.asset && String(r.asset).toLowerCase() !== BASE_USDC)) warnings.push("one or more payment requirements use a non-Base-USDC asset; do not invoke a signer");
   if (normalized.some(r => !r.payTo)) warnings.push("one or more payment requirements omit payTo recipient");
   if (normalized.some(r => r.amountAliasMismatch)) warnings.push("one or more payment requirements have conflicting amount and maxAmountRequired fields");
   if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
