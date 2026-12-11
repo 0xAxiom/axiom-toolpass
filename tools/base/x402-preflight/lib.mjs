@@ -158,6 +158,20 @@ function parsePaymentResponse(headers) {
   const raw = pickHeader(headers, "payment-response") || pickHeader(headers, "x-payment-response");
   if (!raw) return { present: false, parseable: false, raw: null, payload: null };
   const payload = parseJsonOrBase64Json(raw);
+  const transaction = payload?.transaction ?? payload?.txHash ?? payload?.tx_hash ?? null;
+  const network = normalizeNetwork(payload?.network);
+  const reason = payload?.errorReason ?? payload?.reason ?? payload?.error ?? null;
+  const pendingSignal = payload?.pending === true || payload?.status === "settlement_pending" || reason === "settlement_pending";
+  const hasCaip2Network = typeof network === "string" && /^[a-z0-9-]{3,8}:[a-zA-Z0-9-]{1,32}$/.test(network);
+  const paymentFlow = !payload || typeof payload !== "object"
+    ? "unknown"
+    : pendingSignal && typeof transaction === "string" && transaction.length > 0 && hasCaip2Network
+      ? "settlement_pending"
+      : payload.success === true || payload.status === "settled"
+        ? "settled"
+        : reason || payload.status || payload.success === false
+          ? "failed"
+          : "unknown";
   return {
     present: true,
     parseable: Boolean(payload),
@@ -165,9 +179,10 @@ function parsePaymentResponse(headers) {
     payload: payload && typeof payload === "object" ? {
       success: payload.success ?? (payload.status === "settled" ? true : null),
       status: payload.status ?? null,
-      transaction: payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null,
-      network: normalizeNetwork(payload.network),
+      transaction,
+      network,
       error: payload.error ?? null,
+      paymentFlow,
       rawKeys: Object.keys(payload).sort(),
     } : null,
   };
