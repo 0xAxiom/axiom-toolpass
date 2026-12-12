@@ -158,18 +158,22 @@ function parsePaymentResponse(headers) {
   const raw = pickHeader(headers, "payment-response") || pickHeader(headers, "x-payment-response");
   if (!raw) return { present: false, parseable: false, raw: null, payload: null };
   const payload = parseJsonOrBase64Json(raw);
-  const transaction = payload?.transaction ?? payload?.txHash ?? payload?.tx_hash ?? null;
-  const network = normalizeNetwork(payload?.network);
-  const reason = payload?.errorReason ?? payload?.reason ?? payload?.error ?? null;
-  const pendingSignal = payload?.pending === true || payload?.status === "settlement_pending" || reason === "settlement_pending";
+  const settlement = payload?.settlement && typeof payload.settlement === "object" ? payload.settlement : null;
+  const settlementStatus = settlement?.status ?? null;
+  const settlementTransaction = settlement?.transaction ?? settlement?.txHash ?? settlement?.tx_hash ?? null;
+  const settlementNetwork = normalizeNetwork(settlement?.network);
+  const transaction = payload?.transaction ?? payload?.txHash ?? payload?.tx_hash ?? settlementTransaction ?? null;
+  const network = normalizeNetwork(payload?.network ?? settlementNetwork);
+  const reason = payload?.errorReason ?? payload?.reason ?? payload?.error ?? settlement?.errorReason ?? settlement?.reason ?? settlement?.error ?? null;
+  const pendingSignal = payload?.pending === true || payload?.status === "settlement_pending" || settlementStatus === "settlement_pending" || reason === "settlement_pending";
   const hasCaip2Network = typeof network === "string" && /^[a-z0-9-]{3,8}:[a-zA-Z0-9-]{1,32}$/.test(network);
   const paymentFlow = !payload || typeof payload !== "object"
     ? "unknown"
     : pendingSignal && typeof transaction === "string" && transaction.length > 0 && hasCaip2Network
       ? "settlement_pending"
-      : payload.success === true || payload.status === "settled"
+      : payload.success === true || payload.status === "settled" || settlementStatus === "settled"
         ? "settled"
-        : reason || payload.status || payload.success === false
+        : reason || payload.status || settlementStatus || payload.success === false
           ? "failed"
           : "unknown";
   return {

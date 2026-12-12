@@ -24,6 +24,14 @@ try {
     },
   });
 
+  globalThis.fetch = async () => new Response("ok", { status: 200, headers: {
+    "payment-response": Buffer.from(JSON.stringify({ settlement: { status: "settled", transaction: "0xnested", network: "base" } }), "utf8").toString("base64url"),
+  } });
+  const nested = await preflightX402({ url: "https://example.com/paid", method: "GET" });
+  assert.equal(nested.evidence.paymentResponse.payload.paymentFlow, "settled");
+  assert.equal(nested.evidence.paymentResponse.payload.transaction, "0xnested");
+  assert.equal(nested.evidence.paymentResponse.payload.network, "eip155:8453");
+
   globalThis.fetch = async () => new Response("ok", { status: 200, headers: { "payment-response": "not-json" } });
   const malformed = await preflightX402({ url: "https://example.com/paid", method: "GET" });
   assert.equal(malformed.evidence.paymentResponse.present, true);
