@@ -158,6 +158,7 @@ function parsePaymentResponse(headers) {
   const raw = pickHeader(headers, "payment-response") || pickHeader(headers, "x-payment-response");
   if (!raw) return { present: false, parseable: false, raw: null, payload: null };
   const payload = parseJsonOrBase64Json(raw);
+  const paymentFlow = normalizePaymentFlow(payload);
   return {
     present: true,
     parseable: Boolean(payload),
@@ -169,8 +170,19 @@ function parsePaymentResponse(headers) {
       network: normalizeNetwork(payload.network),
       error: payload.error ?? null,
       rawKeys: Object.keys(payload).sort(),
+      paymentFlow,
     } : null,
   };
+}
+
+function normalizePaymentFlow(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "unknown";
+  const status = payload.status ?? payload.settlement?.status ?? null;
+  const reason = payload.errorReason ?? payload.reason ?? payload.error ?? payload.settlement?.errorReason ?? payload.settlement?.reason ?? payload.settlement?.error ?? null;
+  if (status === "settlement_pending" || reason === "settlement_pending" || payload.pending === true) return "settlement_pending";
+  if (payload.success === true || status === "settled") return "settled";
+  if (payload.success === false || status === "failed" || status === "rejected" || reason) return "failed";
+  return "unknown";
 }
 
 function isRawJsonHeaderPayload(value) {

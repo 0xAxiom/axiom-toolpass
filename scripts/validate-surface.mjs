@@ -224,6 +224,8 @@ const runtimeSentinelChecks = [
       "parsePaymentResponse",
       "paymentResponse",
       "payment-response",
+      "paymentFlow",
+      "settlement_pending",
     ],
   },
   {

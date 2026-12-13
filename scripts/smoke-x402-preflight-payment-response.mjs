@@ -20,6 +20,7 @@ try {
       network: "eip155:8453",
       error: null,
       rawKeys: ["network", "status", "transaction"],
+      paymentFlow: "settled",
     },
   });
 
@@ -28,6 +29,12 @@ try {
   assert.equal(malformed.evidence.paymentResponse.present, true);
   assert.equal(malformed.evidence.paymentResponse.parseable, false);
   assert.equal(malformed.evidence.paymentResponse.payload, null);
+
+  globalThis.fetch = async () => new Response("ok", { status: 200, headers: {
+    "payment-response": Buffer.from(JSON.stringify({ status: "settlement_pending", transaction: "0xpending", network: "base" }), "utf8").toString("base64url"),
+  } });
+  const pending = await preflightX402({ url: "https://example.com/paid", method: "GET" });
+  assert.equal(pending.evidence.paymentResponse.payload.paymentFlow, "settlement_pending");
   console.log("x402 payment-response settlement evidence: pass");
 } finally {
   globalThis.fetch = originalFetch;
