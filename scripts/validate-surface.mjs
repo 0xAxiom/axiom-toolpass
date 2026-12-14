@@ -224,6 +224,8 @@ const runtimeSentinelChecks = [
       "parsePaymentResponse",
       "paymentResponse",
       "payment-response",
+      "hasCredentials",
+      "redirect target contains URL credentials",
     ],
   },
   {
