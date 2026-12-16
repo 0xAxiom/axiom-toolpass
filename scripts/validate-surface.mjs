@@ -224,6 +224,8 @@ const runtimeSentinelChecks = [
       "parsePaymentResponse",
       "paymentResponse",
       "payment-response",
+      "requirementMethodMismatches",
+      "payment requirement methods differ from the probed method",
     ],
   },
   {
