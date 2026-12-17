@@ -314,6 +314,19 @@ function pathFromResource(value) {
   }
 }
 
+function portFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    const url = new URL(String(value));
+    if (url.port) return Number(url.port);
+    if (url.protocol === "https:") return 443;
+    if (url.protocol === "http:") return 80;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeReceiverAuthorizer(value) {
   if (value == null || value === "") return null;
   const normalized = String(value).trim().toLowerCase();
@@ -345,16 +358,18 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const resourceProtocol = protocolFromResource(req.resource);
   const resourceCredentials = credentialsFromResource(req.resource);
   const resourcePath = pathFromResource(req.resource);
+  const resourcePort = portFromResource(req.resource);
   const resourceBound = Boolean(resourceHost);
   const resourceProtocolOk = resourceProtocol === "https:";
   const resourceCredentialsOk = resourceCredentials !== true;
+  const resourcePortOk = resourcePort === 443;
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
   const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
   const validAfterValid = validAfter == null || validAfterMs != null;
   const notYetValid = validAfterMs == null ? null : validAfterMs > nowMs;
   const invalidTimingWindow = expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && !amountMismatch && resourceBound && resourceProtocolOk && resourceCredentialsOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && !amountMismatch && resourceBound && resourceProtocolOk && resourceCredentialsOk && resourcePortOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -368,6 +383,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (!resourceBound) warnings.push("missing resource host binding");
   if (req.resource && resourceProtocol !== "https:") warnings.push("resource binding is not HTTPS");
   if (resourceCredentials === true) warnings.push("resource binding contains URL credentials");
+  if (resourceHost && !resourcePortOk) warnings.push("resource binding uses a non-default HTTPS port");
   if (!expiryValid) warnings.push("unparseable expiry");
   if (expired === true) warnings.push("expired quote");
   if (expiresAtMs != null && expired === false && expiresAtMs - nowMs <= NEAR_EXPIRY_MS) warnings.push("quote expires within 60 seconds");
@@ -391,6 +407,8 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     resourceCredentials,
     resourceHost,
     resourcePath,
+    resourcePort,
+    resourcePortOk,
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -511,6 +529,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
   if (requirements.some(r => r.resource && r.resourceProtocol !== "https:")) warnings.push("one or more requirement resource bindings are not HTTPS");
+  if (requirements.some(r => r.resourceHost && !r.resourcePortOk)) warnings.push("one or more requirement resource bindings use a non-default HTTPS port");
   if (resourceCredentialBindings > 0) warnings.push("one or more requirement resource bindings contain URL credentials; do not sign payment for userinfo-bearing resources");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
