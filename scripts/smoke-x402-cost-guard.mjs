@@ -29,6 +29,50 @@ assert.equal(clean.evidence.signerSafety.signerCalled, false);
 assert.equal(clean.evidence.signerSafety.paymentSubmitted, false);
 assert.equal(clean.evidence.signerSafety.noSignerCalledOnDenyOrReview, false);
 assert.equal(clean.actionPlan.signerSafety.noSignerCalledOnDenyOrReview, false);
+
+const bound = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+  expectedPayTo: base.payTo,
+  expectedResourceHost: "www.clawbots.org",
+});
+assert.equal(bound.decision, "allow");
+const driftedBinding = guardX402Cost({
+  accepts: [{ ...base, resource: "https://evil.example/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+  expectedPayTo: base.payTo,
+  expectedResourceHost: "www.clawbots.org",
+});
+assert.notEqual(driftedBinding.decision, "allow");
+assert.match(driftedBinding.warnings.join(" | "), /expectedResourceHost/);
+
+const methodDrift = guardX402Cost({
+  accepts: [
+    { ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", method: "POST" },
+    { ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", httpMethod: "GET" },
+  ],
+  maxUsdc: 0.05,
+});
+assert.notEqual(methodDrift.decision, "allow");
+assert.equal(methodDrift.evidence.resourceMethodDrift, true);
+assert.deepEqual(methodDrift.evidence.resourceMethods, ["POST", "GET"]);
+assert.match(methodDrift.warnings.join(" | "), /multiple resource methods/);
+
+const methodAlias = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", httpMethod: "POST" }],
+  maxUsdc: 0.05,
+});
+assert.equal(methodAlias.decision, "allow");
+assert.deepEqual(methodAlias.evidence.resourceMethods, ["POST"]);
+
+assert.throws(
+  () => guardX402Cost({ accepts: [base], expectedPayTo: "not-an-address" }),
+  /expectedPayTo must be a 0x-prefixed EVM address/,
+);
+assert.throws(
+  () => guardX402Cost({ accepts: [base], expectedResourceHost: "https://www.clawbots.org/path" }),
+  /expectedResourceHost must be a hostname/,
+);
 const missingPayToOptIn = guardX402Cost({
   accepts: [{ ...base, payTo: undefined, resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
   maxUsdc: 0.05,
