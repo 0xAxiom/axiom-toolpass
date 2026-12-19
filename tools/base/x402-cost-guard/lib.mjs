@@ -314,6 +314,11 @@ function pathFromResource(value) {
   }
 }
 
+function methodFromRequirement(req) {
+  const value = req.method ?? req.httpMethod ?? req.requestMethod ?? req.extra?.method ?? req.extra?.httpMethod ?? null;
+  return value == null || value === "" ? null : String(value).trim().toUpperCase();
+}
+
 function portFromResource(value) {
   if (value == null || value === "") return null;
   try {
@@ -359,6 +364,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const resourceCredentials = credentialsFromResource(req.resource);
   const resourcePath = pathFromResource(req.resource);
   const resourcePort = portFromResource(req.resource);
+  const method = methodFromRequirement(req);
   const resourceBound = Boolean(resourceHost);
   const resourceProtocolOk = resourceProtocol === "https:";
   const resourceCredentialsOk = resourceCredentials !== true;
@@ -409,6 +415,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     resourcePath,
     resourcePort,
     resourcePortOk,
+    method,
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -517,6 +524,8 @@ export function guardX402Cost(input = {}) {
   const receiverAuthorizerExplicitlyUnbound = receiverAuthorizerPresent;
   const resourceHostDrift = resourceHosts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
+  const resourceMethods = [...new Set(requirements.map(r => r.method).filter(Boolean).map(String))];
+  const resourceMethodDrift = resourceMethods.length > 1;
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
 
@@ -544,6 +553,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
   if (resourcePathDrift) warnings.push("multiple resource paths were present");
+  if (resourceMethodDrift) warnings.push("multiple resource methods were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
   if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
@@ -553,7 +563,7 @@ export function guardX402Cost(input = {}) {
 
   let decision = "deny";
   const recipientTrustSatisfied = recipientTrust.allRecipientsTrusted || (allowMissingPayTo && recipients.length === 0);
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourcePathDrift && !resourceMethodDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete, recipientTrust });
@@ -608,6 +618,8 @@ export function guardX402Cost(input = {}) {
       resourceHosts,
       resourcePaths,
       resourcePathDrift,
+      resourceMethods,
+      resourceMethodDrift,
       nearExpiryCount,
       cheapestCompatibleNearExpiry,
       responseIntegrityIncomplete,

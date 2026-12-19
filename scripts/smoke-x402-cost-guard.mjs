@@ -48,4 +48,16 @@ assert.equal(nonDefaultPort.requirements[0].resourcePort, 8443);
 assert.equal(nonDefaultPort.requirements[0].resourcePortOk, false);
 assert.match(nonDefaultPort.warnings.join(" | "), /non-default HTTPS port/);
 
+const methodDrift = guardX402Cost({
+  accepts: [
+    { ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", method: "POST" },
+    { ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle", method: "GET" },
+  ],
+  maxUsdc: 0.05,
+});
+assert.equal(methodDrift.decision, "review");
+assert.equal(methodDrift.evidence.resourceMethodDrift, true);
+assert.deepEqual(methodDrift.evidence.resourceMethods.sort(), ["GET", "POST"]);
+assert.match(methodDrift.warnings.join(" | "), /multiple resource methods/);
+
 console.log("x402-cost-guard explicit missing-payTo opt-in regression: pass");
