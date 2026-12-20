@@ -224,6 +224,8 @@ const runtimeSentinelChecks = [
       "parsePaymentResponse",
       "paymentResponse",
       "payment-response",
+      "body must be a JSON object",
+      "invalid_body_shape",
     ],
   },
   {
