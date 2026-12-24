@@ -892,6 +892,12 @@ function inspectRequestBodyShape(value, depth = 0, state = { keys: 0 }) {
 }
 
 function serializeProbeBody(body) {
+  if (body == null || typeof body !== "object" || Array.isArray(body)) {
+    const e = new Error("body must be a JSON object");
+    e.httpStatus = 400;
+    e.code = "invalid_body_shape";
+    throw e;
+  }
   inspectRequestBodyShape(body ?? {});
   let serialized;
   try {

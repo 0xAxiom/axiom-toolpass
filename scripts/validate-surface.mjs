@@ -226,6 +226,8 @@ const runtimeSentinelChecks = [
       "payment-response",
       "requirementMethodMismatches",
       "payment requirement methods differ from the probed method",
+      "body must be a JSON object",
+      "invalid_body_shape",
     ],
   },
   {
