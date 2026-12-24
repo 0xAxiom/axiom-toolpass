@@ -9,6 +9,7 @@
 
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { createHash } from "node:crypto";
 import { computeManifestHash, validateManifest } from "@opensea/tool-sdk";
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 
@@ -259,7 +260,25 @@ async function fetchJson(url, timeoutMs) {
     latencyMs: Date.now() - started,
     json,
     textIssues,
+    bodySha256: createHash("sha256").update(text, "utf8").digest("hex"),
   };
+}
+
+export function manifestFreshnessProblems({ initial, recheck, initialHash, recheckHash } = {}) {
+  const problems = [];
+  if (!initial || !recheck) {
+    problems.push("payment-time manifest re-fetch failed");
+    return problems;
+  }
+  if (!recheck.ok || !recheck.json) problems.push("payment-time manifest re-fetch was not a valid 2xx JSON response");
+  if (initial.bodySha256 && recheck.bodySha256 && initial.bodySha256 !== recheck.bodySha256) {
+    problems.push("served manifest bytes changed between trust and payment-time re-fetch");
+  }
+  if (initialHash && recheckHash && initialHash.toLowerCase() !== recheckHash.toLowerCase()) {
+    problems.push("manifest hash changed between trust and payment-time re-fetch");
+  }
+  if (initial.status !== recheck.status) problems.push("manifest HTTP status changed between trust and payment-time re-fetch");
+  return problems;
 }
 
 async function fetchManifest(url, timeoutMs) {
@@ -668,6 +687,22 @@ export async function checkToolReceipt(input = {}) {
   const endpoint = manifest.endpoint || manifest.url || null;
   const toolId = extractToolId(input, manifest);
 
+  // Re-fetch immediately before probing the endpoint so the trust decision and
+  // the payment-time served bytes cannot silently diverge. Runtime-only: the
+  // anchored descriptor and manifest hash remain unchanged.
+  let paymentManifestFetch = null;
+  let paymentManifestHash = null;
+  let paymentManifest = manifest;
+  let paymentManifestError = null;
+  try {
+    paymentManifestFetch = await fetchManifest(manifestUrl, timeoutMs);
+    paymentManifest = paymentManifestFetch.json;
+    const paymentValidation = normalizeValidation(validateManifest(paymentManifest));
+    paymentManifestHash = paymentValidation.ok ? computeManifestHash(paymentValidation.data) : null;
+  } catch (err) {
+    paymentManifestError = err;
+  }
+
   let onChain = null;
   let collections = [];
   if (toolId) {
@@ -684,7 +719,7 @@ export async function checkToolReceipt(input = {}) {
     payTo: [],
     latencyMs: null,
     error: "disabled_by_input",
-  } : await probeEndpoint(endpoint, Math.min(timeoutMs, 10_000), manifest);
+  } : await probeEndpoint(endpoint, Math.min(timeoutMs, 10_000), paymentManifest);
 
   const hashMatchesOnChain = Boolean(onChain && manifestHash && onChain.manifestHash?.toLowerCase() === manifestHash.toLowerCase());
   const metadataMatches = Boolean(onChain && onChain.metadataURI === manifestUrl);
@@ -695,6 +730,13 @@ export async function checkToolReceipt(input = {}) {
 
   const problems = [];
   problems.push(...parserCeilingProblems);
+  problems.push(...manifestFreshnessProblems({
+    initial: manifestFetch,
+    recheck: paymentManifestFetch,
+    initialHash: manifestHash,
+    recheckHash: paymentManifestHash,
+  }));
+  if (paymentManifestError) problems.push(`payment-time manifest re-fetch error: ${paymentManifestError.message}`);
   if (!validation.ok) problems.push("manifest failed @opensea/tool-sdk validation");
   problems.push(...canonicalHexProblems({ manifestHash, onChain }));
   problems.push(...manifestUrlReceiptProblems({ manifestUrl, slug }));
