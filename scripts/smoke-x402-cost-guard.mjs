@@ -62,7 +62,7 @@ const httpPort443 = guardX402Cost({
 });
 assert.equal(httpPort443.decision, "deny");
 assert.equal(httpPort443.requirements[0].resourcePort, 443);
-assert.equal(httpPort443.requirements[0].resourcePortOk, true);
+assert.equal(httpPort443.requirements[0].resourcePortOk, false);
 assert.match(httpPort443.warnings.join(" | "), /not HTTPS/);
 
 console.log("x402-cost-guard resource port/protocol regression: pass");
