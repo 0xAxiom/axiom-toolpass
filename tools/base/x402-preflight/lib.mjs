@@ -70,7 +70,7 @@ function isUnsafeResolvedAddress(address) {
   return true;
 }
 
-export { isUnsafeResolvedAddress };
+export { isUnsafeResolvedAddress, normalizeRequirement, evaluateCallerExpectations };
 
 async function assertSafeUrl(rawUrl) {
   let url;
@@ -510,6 +510,15 @@ function normalizeRequirement(req) {
     amountAliasMismatch: amountMismatch,
     resource: req.resource ?? null,
     resourceProtocol: protocolFromResource(req.resource),
+    resourceCredentials: (() => {
+      if (!req.resource) return false;
+      try {
+        const resourceUrl = new URL(String(req.resource));
+        return Boolean(resourceUrl.username || resourceUrl.password);
+      } catch {
+        return false;
+      }
+    })(),
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -739,6 +748,10 @@ function evaluateCallerExpectations(expected = {}, normalized = [], probedUrl) {
     }
     if (requirement.resource && resourceProtocol !== "https:") {
       failures.push(`requirement[${index}] resource protocol ${resourceProtocol || "<missing>"} is not https:`);
+      matches = false;
+    }
+    if (requirement.resourceCredentials) {
+      failures.push(`requirement[${index}] resource contains URL credentials; do not invoke signer for userinfo-bearing resources`);
       matches = false;
     }
     if (requirement.expired === true || requirement.notYetValid === true || requirement.invalidTimingWindow === true) {
@@ -988,6 +1001,7 @@ export async function preflightX402({ url: rawUrl, method = "POST", body = {}, t
   if (missingResourceBindings > 0) warnings.push("one or more payment requirements omit resource binding");
   if (unparsableResourceBindings > 0) warnings.push("one or more payment requirement resource URLs could not be parsed");
   if (insecureResourceBindings > 0) warnings.push("one or more payment requirement resource bindings are not HTTPS; do not invoke a signer for non-HTTPS resources");
+  if (normalized.some(r => r.resourceCredentials)) warnings.push("one or more payment requirement resource bindings contain URL credentials; do not invoke a signer for userinfo-bearing resources");
   if (requirementResourceHosts.length > 1) warnings.push("multiple payment requirement resource hosts present; caller must bind one explicit endpoint host before signing");
   if (requirementResourcePaths.length > 1) warnings.push("multiple payment requirement resource paths present; caller must bind one explicit endpoint path before signing");
   if (normalized.some(r => r.expired === true)) warnings.push("one or more payment requirements are expired");
