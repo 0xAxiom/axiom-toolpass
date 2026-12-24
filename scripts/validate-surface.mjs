@@ -765,7 +765,7 @@ if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: checker must emit evidence.${field}`);
     }
   }
-  for (const guard of ["redirect: \"manual\"", "MAX_MANIFEST_BYTES", "manifest contains UTF-8 BOM", "manifest is not NFC-normalized", "manifest creatorAddress differs from on-chain ToolRegistry creator", "node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "assertSafeManifestHost", "unsafe_resolved_host"]) {
+  for (const guard of ["redirect: \"manual\"", "MAX_MANIFEST_BYTES", "manifest contains UTF-8 BOM", "manifest is not NFC-normalized", "manifest creatorAddress differs from on-chain ToolRegistry creator", "node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "assertSafeManifestHost", "unsafe_resolved_host", "manifestFreshnessProblems", "payment-time manifest re-fetch", "bodySha256", "createHash"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: strict receipt guard missing ${JSON.stringify(guard)}`);
     }
