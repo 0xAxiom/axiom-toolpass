@@ -368,7 +368,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const resourceBound = Boolean(resourceHost);
   const resourceProtocolOk = resourceProtocol === "https:";
   const resourceCredentialsOk = resourceCredentials !== true;
-  const resourcePortOk = resourcePort === 443;
+  const resourcePortOk = resourceProtocolOk && resourcePort === 443;
   const amountValid = typeof usdc === "number" && Number.isFinite(usdc);
   const expiryValid = expiresAt == null || expiresAtMs != null;
   const expired = expiresAtMs == null ? null : expiresAtMs <= nowMs;
