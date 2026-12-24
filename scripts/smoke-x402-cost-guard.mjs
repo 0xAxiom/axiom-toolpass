@@ -48,4 +48,21 @@ assert.equal(nonDefaultPort.requirements[0].resourcePort, 8443);
 assert.equal(nonDefaultPort.requirements[0].resourcePortOk, false);
 assert.match(nonDefaultPort.warnings.join(" | "), /non-default HTTPS port/);
 
-console.log("x402-cost-guard explicit missing-payTo opt-in regression: pass");
+const explicitHttpsPort = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org:443/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(explicitHttpsPort.decision, "allow");
+assert.equal(explicitHttpsPort.requirements[0].resourcePort, 443);
+assert.equal(explicitHttpsPort.requirements[0].resourcePortOk, true);
+
+const httpPort443 = guardX402Cost({
+  accepts: [{ ...base, resource: "http://www.clawbots.org:443/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(httpPort443.decision, "deny");
+assert.equal(httpPort443.requirements[0].resourcePort, 443);
+assert.equal(httpPort443.requirements[0].resourcePortOk, true);
+assert.match(httpPort443.warnings.join(" | "), /not HTTPS/);
+
+console.log("x402-cost-guard resource port/protocol regression: pass");
