@@ -83,4 +83,13 @@ assert.equal(missingPayToOptIn.allowed, true);
 assert.equal(missingPayToOptIn.evidence.allowMissingPayTo, true);
 assert.equal(missingPayToOptIn.evidence.recipientCount, 0);
 
+const nonDefaultPort = guardX402Cost({
+  accepts: [{ ...base, resource: "https://www.clawbots.org:8443/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(nonDefaultPort.decision, "deny");
+assert.equal(nonDefaultPort.requirements[0].resourcePort, 8443);
+assert.equal(nonDefaultPort.requirements[0].resourcePortOk, false);
+assert.match(nonDefaultPort.warnings.join(" | "), /non-default HTTPS port/);
+
 console.log("x402-cost-guard explicit missing-payTo opt-in regression: pass");
