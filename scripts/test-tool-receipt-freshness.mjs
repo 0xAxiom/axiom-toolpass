@@ -29,4 +29,23 @@ assert.deepEqual(manifestFreshnessProblems({ initial: stable, recheck: null }), 
   "payment-time manifest re-fetch failed",
 ]);
 
+assert.deepEqual(manifestFreshnessProblems({
+  initial: { ...stable, bodySha256: undefined },
+  recheck: { ...stable, bodySha256: undefined },
+  initialHash: null,
+  recheckHash: null,
+}), [
+  "payment-time manifest bytes fingerprint missing",
+  "payment-time manifest hash fingerprint missing",
+]);
+
+assert.deepEqual(manifestFreshnessProblems({
+  initial: stable,
+  recheck: { ...stable, status: 503 },
+  initialHash: "0x" + "1".repeat(64),
+  recheckHash: "0x" + "1".repeat(64),
+}), [
+  "manifest HTTP status changed between trust and payment-time re-fetch",
+]);
+
 console.log("tool-receipt-check payment-time freshness regression: pass");
