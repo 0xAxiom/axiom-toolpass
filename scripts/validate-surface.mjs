@@ -786,7 +786,7 @@ if (fs.existsSync(costGuardLibPath)) {
   if (!lib.includes("const recipientDrift = recipients.length > 1") || !lib.includes("const recipientTrustSatisfied = recipientTrust.allRecipientsTrusted || (allowMissingPayTo && recipients.length === 0)") || !lib.includes("!recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift")) {
     violations.push("tools/base/x402-cost-guard/lib.mjs: before-signing guard must downgrade multiple/untrusted payTo, drifting receiverAuthorizer, or unbound receiverAuthorizer values from allow to review");
   }
-  for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols", "credentialsFromResource", "resourceCredentialsOk", "resource binding contains URL credentials", "resourceCredentialBindings", "userinfo-bearing resources"]) {
+  for (const guard of ["protocolFromResource", "resourceProtocolOk", "resource binding is not HTTPS", "one or more requirement resource bindings are not HTTPS", "resourceProtocols", "credentialsFromResource", "resourceCredentialsOk", "resource binding contains URL credentials", "resourceCredentialBindings", "userinfo-bearing resources", "unsafeResourceHost", "resourceHostUnsafe", "loopback, private, link-local, multicast, or reserved address"]) {
     if (!lib.includes(guard)) {
       violations.push(`tools/base/x402-cost-guard/lib.mjs: before-signing resource protocol/credential guard missing ${JSON.stringify(guard)}`);
     }
