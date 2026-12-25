@@ -30,6 +30,15 @@ assert.deepEqual(manifestFreshnessProblems({ initial: stable, recheck: null }), 
 ]);
 
 assert.deepEqual(manifestFreshnessProblems({
+  initial: stable,
+  recheck: { ...stable, ok: false, json: null },
+  initialHash: "0x" + "1".repeat(64),
+  recheckHash: "0x" + "1".repeat(64),
+}), [
+  "payment-time manifest re-fetch was not a valid 2xx JSON response",
+]);
+
+assert.deepEqual(manifestFreshnessProblems({
   initial: { ...stable, bodySha256: undefined },
   recheck: { ...stable, bodySha256: undefined },
   initialHash: null,
