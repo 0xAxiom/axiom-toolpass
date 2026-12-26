@@ -14,7 +14,8 @@
     "validate": "node scripts/validate-surface.mjs",
     "list": "node scripts/list-tools.mjs",
     "verify:live": "node scripts/verify-live-matrix.mjs",
-    "test:guards": "node scripts/smoke-x402-cost-guard.mjs"
+    "test:guards": "node scripts/smoke-x402-cost-guard.mjs",
+    "test:receipt-freshness": "node scripts/test-tool-receipt-freshness.mjs"
   },
   "engines": {
     "node": ">=20"

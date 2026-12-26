@@ -294,6 +294,23 @@ function protocolFromResource(value) {
   }
 }
 
+function unsafeResourceHost(hostname) {
+  if (!hostname) return false;
+  const host = String(hostname).toLowerCase().replace(/[.]$/, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
+  if (host === "::1" || host === "0.0.0.0" || host === "::" || host === "169.254.169.254") return true;
+  const ipv4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (!ipv4) return false;
+  const octets = ipv4.slice(1).map(Number);
+  const [a, b] = octets;
+  return a === 10
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168)
+    || (a === 127)
+    || (a === 169 && b === 254)
+    || (a >= 224);
+}
+
 function credentialsFromResource(value) {
   if (value == null || value === "") return null;
   try {
@@ -360,6 +377,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const resourcePath = pathFromResource(req.resource);
   const resourcePort = portFromResource(req.resource);
   const resourceBound = Boolean(resourceHost);
+  const resourceHostUnsafe = unsafeResourceHost(resourceHost);
   const resourceProtocolOk = resourceProtocol === "https:";
   const resourceCredentialsOk = resourceCredentials !== true;
   const resourcePortOk = resourceProtocolOk && resourcePort === 443;
@@ -369,7 +387,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   const validAfterValid = validAfter == null || validAfterMs != null;
   const notYetValid = validAfterMs == null ? null : validAfterMs > nowMs;
   const invalidTimingWindow = expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs;
-  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && !amountMismatch && resourceBound && resourceProtocolOk && resourceCredentialsOk && resourcePortOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
+  const compatible = schemeCompatible && networkCompatible && assetCompatible && amountValid && !amountMismatch && resourceBound && !resourceHostUnsafe && resourceProtocolOk && resourceCredentialsOk && resourcePortOk && (allowMissingPayTo || payToPresent) && expired !== true && notYetValid !== true && invalidTimingWindow !== true;
 
   const warnings = [];
   if (!networkCompatible) warnings.push("network mismatch");
@@ -382,6 +400,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
   if (req.resource && resourceHost == null) warnings.push("unparseable resource URL");
   if (!resourceBound) warnings.push("missing resource host binding");
   if (req.resource && resourceProtocol !== "https:") warnings.push("resource binding is not HTTPS");
+  if (resourceHostUnsafe) warnings.push("resource host resolves to a loopback, private, link-local, multicast, or reserved address");
   if (resourceCredentials === true) warnings.push("resource binding contains URL credentials");
   if (resourceHost && !resourcePortOk) warnings.push("resource binding uses a non-default HTTPS port");
   if (!expiryValid) warnings.push("unparseable expiry");
@@ -406,6 +425,7 @@ function normalizeRequirement(req, index, { preferredNetwork, preferredAsset, al
     resourceProtocol,
     resourceCredentials,
     resourceHost,
+    resourceHostUnsafe,
     resourcePath,
     resourcePort,
     resourcePortOk,
@@ -528,6 +548,7 @@ export function guardX402Cost(input = {}) {
   if (requirements.some(r => r.warnings.includes("missing payment asset"))) warnings.push("one or more requirements omit payment asset");
   if (requirements.some(r => !r.payTo)) warnings.push("one or more requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
+  if (requirements.some(r => r.resourceHostUnsafe)) warnings.push("one or more requirement resource hosts are private, loopback, link-local, multicast, or reserved");
   if (requirements.some(r => r.resource && r.resourceProtocol !== "https:")) warnings.push("one or more requirement resource bindings are not HTTPS");
   if (requirements.some(r => r.resourceHost && !r.resourcePortOk)) warnings.push("one or more requirement resource bindings use a non-default HTTPS port");
   if (resourceCredentialBindings > 0) warnings.push("one or more requirement resource bindings contain URL credentials; do not sign payment for userinfo-bearing resources");
