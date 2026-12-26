@@ -579,22 +579,26 @@ function redirectEvidence(location, probedUrl) {
   const hostname = target.hostname.toLowerCase();
   const protocol = target.protocol.toLowerCase();
   const sameHost = hostname === probedUrl.hostname.toLowerCase();
+  const credentials = Boolean(target.username || target.password);
   const unsafeHost = !hostname || PRIVATE_HOST_RE.test(hostname) || IP_LITERAL_RE.test(hostname);
   // A redirect is evidence, not permission to follow. Even a public HTTPS
   // cross-host target needs its own DNS-aware preflight before any retry.
-  const safeToFollow = protocol === "https:" && !unsafeHost && sameHost;
+  const safeToFollow = protocol === "https:" && !unsafeHost && !credentials && sameHost;
   return {
     location: raw,
     url: target.toString(),
     protocol,
     hostname,
     sameHost,
+    credentials,
     valid: true,
     safeToFollow,
     requiresRepreflight: !sameHost,
     warning: unsafeHost
       ? "redirect target is not a public HTTPS DNS hostname"
-      : (sameHost ? null : "redirect target host differs from probed endpoint host; re-preflight before following"),
+      : (credentials
+        ? "redirect target contains URL credentials; do not follow userinfo-bearing redirects"
+        : (sameHost ? null : "redirect target host differs from probed endpoint host; re-preflight before following")),
   };
 }
 
