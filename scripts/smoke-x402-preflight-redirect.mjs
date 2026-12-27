@@ -22,7 +22,26 @@ try {
   assert.equal(result.evidence.redirect.safeToFollow, false);
   assert.equal(result.evidence.redirect.requiresRepreflight, true);
   assert.match(result.warnings.join(" | "), /re-preflight before following/);
-  console.log("x402 preflight cross-host redirect re-preflight guard: pass");
+
+  globalThis.fetch = async (_url, init) => {
+    assert.equal(init.redirect, "manual");
+    return new Response("redirect", {
+      status: 302,
+      headers: { location: "https://user:pass@example.com/next" },
+    });
+  };
+
+  const credentialed = await preflightX402({
+    url: "https://example.com/source",
+    method: "GET",
+    expected: {},
+  });
+  assert.equal(credentialed.evidence.redirect.sameHost, true);
+  assert.equal(credentialed.evidence.redirect.credentials, true);
+  assert.equal(credentialed.evidence.redirect.safeToFollow, false);
+  assert.match(credentialed.warnings.join(" | "), /userinfo-bearing redirects/);
+
+  console.log("x402 preflight redirect host and userinfo guard: pass");
 } finally {
   globalThis.fetch = originalFetch;
 }
