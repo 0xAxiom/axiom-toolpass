@@ -11,7 +11,8 @@
   },
   "homepage": "https://www.clawbots.org/tools",
   "scripts": {
-    "validate": "node scripts/validate-surface.mjs",
+    "validate": "node scripts/test-tool-receipt-freshness.mjs && node scripts/validate-surface.mjs",
+    "test:receipt-freshness": "node scripts/test-tool-receipt-freshness.mjs",
     "list": "node scripts/list-tools.mjs",
     "verify:live": "node scripts/verify-live-matrix.mjs",
     "test:guards": "node scripts/smoke-x402-cost-guard.mjs"
