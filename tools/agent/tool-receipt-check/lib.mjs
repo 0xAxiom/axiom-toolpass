@@ -12,6 +12,7 @@ import { isIP } from "node:net";
 import { createHash } from "node:crypto";
 import { computeManifestHash, validateManifest } from "@opensea/tool-sdk";
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
+import { manifestFreshnessProblems } from "./freshness.mjs";
 
 const BASE_RPC_URLS = [
   process.env.BASE_RPC_URL,
@@ -262,27 +263,6 @@ async function fetchJson(url, timeoutMs) {
     textIssues,
     bodySha256: createHash("sha256").update(text, "utf8").digest("hex"),
   };
-}
-
-export function manifestFreshnessProblems({ initial, recheck, initialHash, recheckHash } = {}) {
-  const problems = [];
-  if (!initial || !recheck) {
-    problems.push("payment-time manifest re-fetch failed");
-    return problems;
-  }
-  if (!recheck.ok || !recheck.json) problems.push("payment-time manifest re-fetch was not a valid 2xx JSON response");
-  if (!initial.bodySha256 || !recheck.bodySha256) {
-    problems.push("payment-time manifest bytes fingerprint missing");
-  } else if (initial.bodySha256 !== recheck.bodySha256) {
-    problems.push("served manifest bytes changed between trust and payment-time re-fetch");
-  }
-  if (!initialHash || !recheckHash) {
-    problems.push("payment-time manifest hash fingerprint missing");
-  } else if (initialHash.toLowerCase() !== recheckHash.toLowerCase()) {
-    problems.push("manifest hash changed between trust and payment-time re-fetch");
-  }
-  if (initial.status !== recheck.status) problems.push("manifest HTTP status changed between trust and payment-time re-fetch");
-  return problems;
 }
 
 async function fetchManifest(url, timeoutMs) {
