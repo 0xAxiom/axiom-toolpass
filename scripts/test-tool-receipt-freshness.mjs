@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { manifestFreshnessProblems } from "../tools/agent/tool-receipt-check/lib.mjs";
+import { manifestFreshnessProblems } from "../tools/agent/tool-receipt-check/freshness.mjs";
 
 const stable = {
   status: 200,

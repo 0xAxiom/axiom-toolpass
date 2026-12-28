@@ -754,9 +754,12 @@ if (fs.existsSync(architecturePath)) {
 // route boundary when Zod parses handler output.
 const receiptRoutePath = path.join(ROOT, "tools/agent/tool-receipt-check/route.mjs");
 const receiptLibPath = path.join(ROOT, "tools/agent/tool-receipt-check/lib.mjs");
+const receiptFreshnessPath = path.join(ROOT, "tools/agent/tool-receipt-check/freshness.mjs");
 if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
   const route = fs.readFileSync(receiptRoutePath, "utf8");
   const lib = fs.readFileSync(receiptLibPath, "utf8");
+  const freshness = fs.existsSync(receiptFreshnessPath) ? fs.readFileSync(receiptFreshnessPath, "utf8") : "";
+  const receiptSources = `${lib}\n${freshness}`;
   for (const field of ["manifestUrlCanonical", "manifestTextCanonical", "endpointCanonical", "creatorAuthoritative"]) {
     if (!route.includes(`${field}: z.boolean()`)) {
       violations.push(`tools/agent/tool-receipt-check/route.mjs: output schema must preserve evidence.${field}`);
@@ -766,7 +769,7 @@ if (fs.existsSync(receiptRoutePath) && fs.existsSync(receiptLibPath)) {
     }
   }
   for (const guard of ["redirect: \"manual\"", "MAX_MANIFEST_BYTES", "manifest contains UTF-8 BOM", "manifest is not NFC-normalized", "manifest creatorAddress differs from on-chain ToolRegistry creator", "node:dns/promises", "dnsLookup", "isUnsafeResolvedAddress", "assertSafeManifestHost", "unsafe_resolved_host", "manifestFreshnessProblems", "payment-time manifest re-fetch", "payment-time manifest bytes fingerprint missing", "payment-time manifest hash fingerprint missing", "bodySha256", "createHash"]) {
-    if (!lib.includes(guard)) {
+    if (!receiptSources.includes(guard)) {
       violations.push(`tools/agent/tool-receipt-check/lib.mjs: strict receipt guard missing ${JSON.stringify(guard)}`);
     }
   }
