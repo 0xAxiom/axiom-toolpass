@@ -13,7 +13,14 @@ const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
 
 async function fetchJSON(url) {
   const r = await fetch(url, { headers: { accept: "application/json" } });
-  if (!r.ok) return null;
+  if (r.status === 404) return null;
+  if (!r.ok) {
+    let path = url;
+    try { path = new URL(url).pathname; } catch { /* keep the raw url */ }
+    const e = new Error(`Blockscout ${r.status} on ${path}`);
+    e.upstreamStatus = r.status;
+    throw e;
+  }
   return r.json();
 }
 
@@ -49,6 +56,13 @@ export async function getWalletProfile(address) {
     const e = new Error(`upstream fetch failed: ${err.message}`);
     e.httpStatus = 502;
     e.code = "upstream_failed";
+    throw e;
+  }
+
+  if (!info) {
+    const e = new Error("wallet address not found on Base");
+    e.httpStatus = 404;
+    e.code = "address_not_found";
     throw e;
   }
 
