@@ -20,4 +20,18 @@ assert.equal(future.decision, "deny");
 assert.equal(future.timing.notYetValidCount, 1);
 assert.match(future.warnings.join(" | "), /not valid yet/);
 
+const mixedProtocol = guardX402Cost({ accepts: [
+  base,
+  { ...base, resource: "http://www.clawbots.org/api/tools/gas-oracle" },
+] });
+assert.notEqual(mixedProtocol.decision, "allow");
+assert.match(mixedProtocol.warnings.join(" | "), /multiple resource protocols|not HTTPS/);
+
+const credentialedAlternative = guardX402Cost({ accepts: [
+  base,
+  { ...base, resource: "https://user:pass@www.clawbots.org/api/tools/gas-oracle" },
+] });
+assert.notEqual(credentialedAlternative.decision, "allow");
+assert.match(credentialedAlternative.warnings.join(" | "), /URL credentials/);
+
 console.log("x402-cost-guard timing regression: pass");

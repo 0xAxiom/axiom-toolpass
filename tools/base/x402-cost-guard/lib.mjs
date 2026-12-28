@@ -510,12 +510,15 @@ export function guardX402Cost(input = {}) {
   const resourceHosts = [...new Set(requirements.map(r => r.resourceHost).filter(Boolean).map(String))];
   const resourceProtocols = [...new Set(requirements.map(r => r.resourceProtocol).filter(Boolean).map(String))];
   const resourceCredentialBindings = requirements.filter(r => r.resourceCredentials === true).length;
+  const resourcePorts = [...new Set(requirements.map(r => r.resourcePort).filter(Boolean).map(String))];
   const resourcePaths = [...new Set(requirements.map(r => r.resourcePath).filter(Boolean).map(String))];
   const recipientDrift = recipients.length > 1;
   const receiverAuthorizerDrift = receiverAuthorizers.length > 1;
   const receiverAuthorizerPresent = receiverAuthorizers.length > 0;
   const receiverAuthorizerExplicitlyUnbound = receiverAuthorizerPresent;
   const resourceHostDrift = resourceHosts.length > 1;
+  const resourceProtocolDrift = resourceProtocols.length > 1;
+  const resourcePortDrift = resourcePorts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
@@ -543,6 +546,8 @@ export function guardX402Cost(input = {}) {
   if (recipientTrust.unknownRecipients.length > 0) warnings.push("one or more payTo recipients are not in the trusted receiver set");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts were present");
+  if (resourceProtocolDrift) warnings.push("multiple resource protocols were present");
+  if (resourcePortDrift) warnings.push("multiple resource ports were present");
   if (resourcePathDrift) warnings.push("multiple resource paths were present");
   if (cheapestUsdc != null && cheapestUsdc > maxUsdc) warnings.push("cheapest compatible requirement exceeds maxUsdc");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
@@ -553,7 +558,7 @@ export function guardX402Cost(input = {}) {
 
   let decision = "deny";
   const recipientTrustSatisfied = recipientTrust.allRecipientsTrusted || (allowMissingPayTo && recipients.length === 0);
-  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourcePathDrift && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
+  if (cheapestCompatible && cheapestUsdc <= maxUsdc && !recipientDrift && !receiverAuthorizerDrift && !receiverAuthorizerExplicitlyUnbound && recipientTrustSatisfied && !resourceHostDrift && !resourceProtocolDrift && !resourcePortDrift && !resourcePathDrift && resourceCredentialBindings === 0 && !responseIntegrityIncomplete && !nonV2PayloadVersionPresent && !cheapestCompatibleNearExpiry) decision = "allow";
   else if (cheapestCompatible) decision = "review";
 
   const actionPlan = buildActionPlan({ decision, cheapestCompatible, maxUsdc, requirements, responseIntegrityIncomplete, recipientTrust });
