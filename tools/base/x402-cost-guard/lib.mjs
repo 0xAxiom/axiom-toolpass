@@ -189,7 +189,12 @@ function atomicUsdcToDecimal(value) {
   const s = String(value);
   if (!/^\d+$/.test(s)) return null;
   try {
-    return Number((Number(BigInt(s)) / 1_000_000).toFixed(6));
+    const atomic = BigInt(s);
+    // A lossy Number conversion can make an oversized quote look cheaper
+    // than the caller's ceiling. Fail closed once integer precision is no
+    // longer exact for the comparison path.
+    if (atomic > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    return Number((Number(atomic) / 1_000_000).toFixed(6));
   } catch {
     return null;
   }
