@@ -494,6 +494,12 @@ export function guardX402Cost(input = {}) {
     preferredAsset = BASE_USDC,
     allowMissingPayTo = false,
   } = input;
+  if (typeof maxUsdc !== "number" || !Number.isFinite(maxUsdc) || maxUsdc < 0) {
+    const e = new Error("maxUsdc must be a finite non-negative number");
+    e.httpStatus = 400;
+    e.code = "bad_input";
+    throw e;
+  }
   if (!Array.isArray(accepts) || accepts.length === 0) {
     const e = new Error("accepts or envelope must contain a non-empty x402 payment requirements array");
     e.httpStatus = 400;
