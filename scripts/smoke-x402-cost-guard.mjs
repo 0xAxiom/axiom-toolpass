@@ -56,6 +56,14 @@ assert.equal(explicitHttpsPort.decision, "allow");
 assert.equal(explicitHttpsPort.requirements[0].resourcePort, 443);
 assert.equal(explicitHttpsPort.requirements[0].resourcePortOk, true);
 
+const privateHost = guardX402Cost({
+  accepts: [{ ...base, resource: "https://127.0.0.1/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(privateHost.decision, "deny");
+assert.equal(privateHost.requirements[0].resourceHostUnsafe, true);
+assert.match(privateHost.warnings.join(" | "), /private, loopback, link-local, multicast, or reserved/);
+
 const httpPort443 = guardX402Cost({
   accepts: [{ ...base, resource: "http://www.clawbots.org:443/api/tools/gas-oracle" }],
   maxUsdc: 0.05,
