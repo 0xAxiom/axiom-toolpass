@@ -65,4 +65,20 @@ assert.equal(httpPort443.requirements[0].resourcePort, 443);
 assert.equal(httpPort443.requirements[0].resourcePortOk, false);
 assert.match(httpPort443.warnings.join(" | "), /not HTTPS/);
 
+const oversizedAtomicAmount = guardX402Cost({
+  accepts: [{ ...base, maxAmountRequired: "9007199254740992", resource: "https://www.clawbots.org/api/tools/gas-oracle" }],
+  maxUsdc: 0.05,
+});
+assert.equal(oversizedAtomicAmount.decision, "deny");
+assert.equal(oversizedAtomicAmount.requirements[0].usdc, null);
+assert.match(oversizedAtomicAmount.warnings.join(" | "), /invalid atomic USDC amounts/);
+
+for (const invalidMaxUsdc of [Number.NaN, Number.POSITIVE_INFINITY, -0.01]) {
+  assert.throws(
+    () => guardX402Cost({ accepts: [{ ...base, resource: "https://www.clawbots.org/api/tools/gas-oracle" }], maxUsdc: invalidMaxUsdc }),
+    error => error?.code === "bad_input" && /finite non-negative number/.test(error.message),
+    `expected invalid maxUsdc rejection for ${String(invalidMaxUsdc)}`,
+  );
+}
+
 console.log("x402-cost-guard resource port/protocol regression: pass");
