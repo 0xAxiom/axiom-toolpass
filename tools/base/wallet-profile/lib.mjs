@@ -10,9 +10,13 @@
  */
 
 const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
+const FETCH_TIMEOUT_MS = 8_000;
 
 async function fetchJSON(url) {
-  const r = await fetch(url, { headers: { accept: "application/json" } });
+  const r = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (r.status === 404) return null;
   if (!r.ok) {
     let path = url;
